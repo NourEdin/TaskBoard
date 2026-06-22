@@ -1,0 +1,67 @@
+# Roadmap
+
+Very small phases — each shippable in days, solo-fast pace. Every phase ends with something runnable via `docker compose up`.
+
+Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.md](tech-stack.md)
+
+**MVP boundary:** Phases 0–7.
+
+---
+
+## Phases
+
+| Phase | Goal | Done when |
+|-------|------|-----------|
+| **0 — Scaffold** | Repo runnable locally | `docker compose up` serves Next.js; Postgres healthy; empty dashboard without login |
+| **1 — Auth & users** | Per-user basic auth | Register/login/logout; password hashing; session cookie |
+| **2 — Manual todos** | Personal todo list | CRUD manual todos; appear on dashboard |
+| **3 — Dashboard shell** | Unified layout | Task list UI, empty states, source badges, in-app "focus" section placeholder |
+| **4 — Jira read** | Jira in the inbox | User stores Jira token; fetch assigned/open tickets; display in list |
+| **5 — Priority rules (Jira)** | Focus view v1 | Highlight in-progress Jira + stale "waiting for review" (default constant until phase 11) |
+| **6 — Kimai timer** | Time tracking hook | Select task → start/stop Kimai timer; show active timer state |
+| **7 — MVP polish** | Daily driver | Unified sorting, loading/error states, refresh; dogfood daily |
+| **8 — GitLab MRs** | Second source | Per-user GitLab token; MRs pending your review + owned MRs awaiting review |
+| **9 — Priority rules (GitLab)** | Full README rules for code review | Stale-review highlighting for GitLab + Jira |
+| **10 — Google Calendar** | Calendar in inbox | OAuth; upcoming events on dashboard |
+| **11 — User settings** | Configurable thresholds | Per-user stale thresholds; manage integration tokens in UI |
+| **12 — Calendar → Kimai** | Time-tracking for events | Create Kimai entries from calendar events (manual or optional auto) |
+| **13 — Google Auth** | Stakeholder-approved SSO | Google OAuth sign-in; link to existing accounts; password login optional or retired per policy |
+| **14 — Internal LLM todos** | Chat-assisted todos | In-app chat; LLM proposes/adds manual todos (provider TBD) |
+
+**Gate:** Phase 13 starts only after stakeholder approval for Google OAuth (identity provider, allowed domains, account-linking policy).
+
+---
+
+## Dependencies
+
+```mermaid
+flowchart TD
+  P0[Phase0_Scaffold] --> P1[Phase1_Auth]
+  P1 --> P2[Phase2_ManualTodos]
+  P2 --> P3[Phase3_DashboardShell]
+  P3 --> P4[Phase4_JiraRead]
+  P4 --> P5[Phase5_JiraPriority]
+  P5 --> P6[Phase6_KimaiTimer]
+  P6 --> P7[Phase7_MVPPolish]
+  P7 --> P8[Phase8_GitLab]
+  P8 --> P9[Phase9_GitLabPriority]
+  P9 --> P10[Phase10_Calendar]
+  P10 --> P11[Phase11_Settings]
+  P11 --> P12[Phase12_CalendarKimai]
+  P1 --> P13[Phase13_GoogleAuth]
+  P7 --> P13
+  P13 --> P14[Phase14_LLMTodos]
+```
+
+Phase 13 also requires **stakeholder approval** (organizational gate, not a code dependency).
+
+---
+
+## README alignment
+
+[README.md](../README.md) describes the full vision. Intentional sequencing:
+
+- **MVP (0–7):** Manual todos + Jira + Kimai + Jira focus rules; basic username/password auth (phase 1).
+- **Post-MVP:** GitLab (8–9), Calendar (10), then full priority rules across sources.
+- **Stakeholder-gated:** Google Auth (13) — OAuth login after approval; does not block MVP or integration phases.
+- **Deferred:** Internal LLM todos (14); Freshdesk omitted per [mission.md](mission.md).

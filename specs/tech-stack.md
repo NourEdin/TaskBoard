@@ -1,0 +1,94 @@
+# Tech stack
+
+Concrete choices for RTG TaskBoard. Boundaries and non-goals in [mission.md](mission.md). Build order in [roadmap.md](roadmap.md).
+
+---
+
+## Application
+
+- **Framework:** Next.js (App Router) + React + TypeScript.
+- **UI:** Server components where sensible; client components for dashboard, timer controls, and interactive lists.
+- **Styling:** Tailwind CSS (minimal boilerplate, fast solo iteration).
+
+---
+
+## Runtime & deploy
+
+- **Orchestration:** Docker Compose.
+- **Services:**
+  - `app` — Next.js application.
+  - `db` — PostgreSQL.
+- **Access:** Self-hosted internal URL; TLS at reverse proxy when RTG infra requires it.
+- **Hostname:** Placeholder until ops assigns (e.g. `taskboard.rtg.internal`).
+
+---
+
+## Data
+
+PostgreSQL. High-level tables (not full schema):
+
+| Table | Purpose |
+|-------|---------|
+| `users` | Username, password hash, display name |
+| `manual_todos` | User-owned todos |
+| `user_settings` | Stale thresholds, preferences |
+| `integration_credentials` | Encrypted per-user tokens (rows added as integrations land) |
+
+**External tasks:** Fetch on demand for MVP.
+
+> ponytail: optional short TTL cache (memory or DB) deferred until refresh latency is a measured problem.
+
+---
+
+## Auth (MVP)
+
+- Per-user accounts in PostgreSQL; passwords hashed (bcrypt or argon2).
+- Login sets HTTP-only session cookie (preferred over Basic header on every request).
+- **Upgrade path:** Google OAuth for sign-in in [roadmap phase 13](roadmap.md) after stakeholder approval; does not require rewriting task or integration logic. (Google Calendar OAuth in phase 10 is separate — calendar scope only.)
+
+---
+
+## Integrations
+
+Per-user API tokens stored encrypted; each user sees only their tasks and credentials.
+
+```mermaid
+flowchart LR
+  User[Engineer] --> App[NextJS_App]
+  App --> DB[(PostgreSQL)]
+  App --> Jira[Jira_Cloud_API]
+  App --> Kimai[Kimai_SelfHosted]
+  App --> GitLab[GitLab_API_Phase8]
+  App --> GCal[Google_Calendar_Phase10]
+```
+
+| Source | When | API | Credential |
+|--------|------|-----|------------|
+| **Jira Cloud** | MVP (phase 4+) | REST; JQL filtered to current user | Per-user API token |
+| **Kimai** | MVP (phase 6+) | REST; start/stop active timesheet | Per-user token |
+| **GitLab** | Post-MVP (phase 8+) | REST; MRs for review + owned MRs awaiting review | Per-user token |
+| **Google Calendar** | Phase 10+ | OAuth; read upcoming events | Per-user OAuth |
+| **Internal LLM** | Phase 14+ | Chat UI + todo write-back | Provider TBD |
+
+---
+
+## Security
+
+- Encrypt integration tokens at rest.
+- Secrets via env vars / Docker secrets — never committed.
+- Per-user data isolation on every query.
+
+---
+
+## Observability
+
+- Structured logs from the app container.
+- No full APM in v1.
+
+---
+
+## Explicit non-choices
+
+- No microservices.
+- No message queue.
+- No Redis unless a measured need appears.
