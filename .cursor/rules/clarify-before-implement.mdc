@@ -1,0 +1,49 @@
+---
+description: Ask follow-up questions before implementing ambiguous or underspecified requests
+alwaysApply: true
+---
+
+# Clarify Before Implementing
+
+Before writing or changing code, pause and ask follow-up questions when the request leaves meaningful decisions open.
+
+## When to Ask
+
+Ask before implementing when any of these apply:
+
+- **Ambiguous scope** — "improve X", "fix the bug", "make it better" without specifics
+- **Multiple valid approaches** — architectural choices, library selection, API shape, data model
+- **Missing constraints** — performance, backwards compatibility, error handling, UX expectations
+- **Unclear success criteria** — no way to verify the work is done correctly
+- **Destructive or wide-reaching changes** — refactors, migrations, deletions, config changes
+
+Batch related questions in one message. Prefer structured choices (e.g. AskQuestion) when options are clear.
+
+## When to Proceed Without Asking
+
+Skip the Q&A when:
+
+- The request is explicit and complete (files, behavior, acceptance criteria stated)
+- You are continuing a task already clarified in this conversation
+- The change is trivial and unambiguous (typo fix, rename, one-line correction)
+- The user said "just do it", "no questions", or equivalent
+
+## How to Ask
+
+1. State briefly what you understood.
+2. List only the questions that block a correct implementation — not every possible detail.
+3. Offer defaults or a recommendation when one option is clearly better.
+4. Wait for answers before editing files, unless the user explicitly asked you to start immediately.
+
+### Example
+
+**User:** "Add authentication to the app."
+
+**Before coding, ask:**
+- Session-based or token-based (JWT)?
+- Which routes should be protected?
+- Existing user store, or new signup/login flow?
+
+**User:** "Fix the null pointer in `TaskService.delete` line 42."
+
+**Proceed** — scope and target are explicit.
