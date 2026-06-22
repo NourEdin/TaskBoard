@@ -1,7 +1,37 @@
 # RTG Task Board
 
-Features:
+Unified inbox and focus view for RTG engineers — Jira, GitLab, Calendar, Kimai, and manual todos. See [specs/mission.md](specs/mission.md) for scope and [specs/roadmap.md](specs/roadmap.md) for build phases.
 
-- Lists all tasks from different platforms (Gitlab open MR’s, Jira tickets, Google Calendar, a manual todo, a todo list updated with the help of a chatbot, Fresh desk tickets (in future))
-- Focus the user’s attention on the top priority tasks: Jira’s in progress, Gitlab’s MR’s pending the user’s review, Jira’s pending review waiting for a long-time, Gitlab’s MR’s owned by the user and pending review for a long time, up-coming calendar events.
-- Allows running the kimai tracker on each task and creating tracker entries for Google Calendar events. This makes it easier for the developers to track time while they are deciding which task to work on.
+## Local development (Phase 0)
+
+**Prerequisites:** Docker and Docker Compose.
+
+First run (builds images):
+
+```bash
+docker compose up --build
+```
+
+Subsequent runs:
+
+```bash
+docker compose up
+```
+
+Open **http://localhost:3000** — you should see a minimal "Task Board" page with no login.
+
+Postgres runs in the `db` service (port `5432` on the host for optional debugging). The app does not connect to the database until Phase 1.
+
+Copy env placeholders if you customize credentials:
+
+```bash
+cp .env.example .env
+```
+
+Phase 0 spec: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
+
+## Vision
+
+- Lists tasks from GitLab MRs, Jira tickets, Google Calendar, manual todos, and (future) chat-assisted todos
+- Focus view for in-progress Jira, MRs pending review, stale reviews, and upcoming calendar events
+- Kimai timer integration from the dashboard
