@@ -23,6 +23,9 @@ services:
       - "3000:3000"
     env_file:
       - .env.example
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-taskboard}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-taskboard}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-replace-with-openssl-rand-base64-32}
     depends_on:
       db:
         condition: service_healthy

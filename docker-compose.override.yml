@@ -10,6 +10,8 @@ services:
       - app-node-modules:/app/node_modules
     environment:
       NODE_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-taskboard}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-taskboard}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-replace-with-openssl-rand-base64-32}
       # File watching through bind mounts on macOS/Windows; harmless on Linux
       WATCHPACK_POLLING: "true"
 
