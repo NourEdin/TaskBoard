@@ -2,7 +2,7 @@
 
 Unified inbox and focus view for RTG engineers — Jira, GitLab, Calendar, Kimai, and manual todos. See [specs/mission.md](specs/mission.md) for scope, [specs/roadmap.md](specs/roadmap.md) for build phases, and [specs/style-guide.md](specs/style-guide.md) for RTG branding.
 
-## Local development (Phase 1 — Auth)
+## Local development (Phase 2 — Manual todos)
 
 **Prerequisites:** Docker and Docker Compose.
 
@@ -39,16 +39,32 @@ Production-like run (built image, `npm start`, no bind mount):
 docker compose -f docker-compose.yml up --build
 ```
 
-### Auth flow
+### Auth and todo flow
 
 1. Open **http://localhost:3000** — unauthenticated visitors are redirected to `/login`.
 2. **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part.
-3. After register or login, you land on `/` with a signed-in indicator and **Sign out**.
-4. Logout clears the session and returns to `/login`.
+3. After register or login, you land on `/` with your personal todo list.
+4. **Add todos** with the form on `/`; toggle complete, edit the title inline, or delete rows.
+5. Logout clears the session and returns to `/login`.
 
-Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts persist in the `users` table via Prisma.
+Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts and manual todos persist via Prisma (`users`, `manual_todos` tables).
 
-Phase 1 spec: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
+### Automated tests
+
+With the stack running (`app` + `db` migrated):
+
+```bash
+docker compose exec app npm test
+docker compose exec app npm run test:e2e
+```
+
+Install Playwright browsers once per container image (if E2E fails with a missing-browser error):
+
+```bash
+docker compose exec app npx playwright install chromium
+```
+
+Phase 2 spec: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
 
 ## Vision
 

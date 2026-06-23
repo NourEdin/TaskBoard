@@ -1,5 +1,18 @@
 import type { Metadata } from "next";
+import { Nunito_Sans, Raleway } from "next/font/google";
 import "./globals.css";
+
+const raleway = Raleway({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-raleway",
+});
+
+const nunitoSans = Nunito_Sans({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-nunito-sans",
+});
 
 export const metadata: Metadata = {
   title: "RTG Task Board",
@@ -13,7 +26,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body
+        className={`${raleway.variable} ${nunitoSans.variable} min-h-screen bg-background font-sans text-foreground antialiased`}
+      >
+        {children}
+      </body>
     </html>
   );
 }
