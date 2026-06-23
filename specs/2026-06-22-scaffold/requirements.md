@@ -2,7 +2,7 @@
 
 Roadmap phase: **0 — Scaffold** · Spec date: 2026-06-22
 
-See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [roadmap.md](../roadmap.md)
+See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [roadmap.md](../roadmap.md) · [style-guide.md](../style-guide.md)
 
 ---
 
@@ -33,6 +33,7 @@ Phase 0 is the first runnable slice of RTG TaskBoard. It establishes the reposit
 | `users` table, ORM, migrations, app→Postgres connection | Phase 1+ |
 | Manual todos CRUD | Phase 2 |
 | Dashboard layout shell, task list, badges, focus placeholder | Phase 3 |
+| RTG branding (fonts, dark theme, design tokens) | Phase 3 — [style-guide.md](../style-guide.md) |
 | Jira, Kimai, GitLab, Calendar, LLM integrations | Phases 4+ |
 | TLS / reverse proxy / production hostname | Ops (placeholder: `taskboard.rtg.internal`) |
 | CI pipeline | Optional; manual validation sufficient for Phase 0 |
@@ -56,4 +57,4 @@ Phase 0 is the first runnable slice of RTG TaskBoard. It establishes the reposit
 
 - [Roadmap Phase 0](../roadmap.md) — Done when: `docker compose up` serves Next.js; Postgres healthy; empty dashboard without login
 - [Mission principles](../mission.md) — Smallest shippable slice; security at trust boundaries (stub env only here)
-- [Tech stack](../tech-stack.md) — Next.js, Tailwind, Docker Compose (`app` + `db`), PostgreSQL
+- [Tech stack](../tech-stack.md) — Next.js, Tailwind, Docker Compose (`app` + `db`), PostgreSQL; branding in [style-guide.md](../style-guide.md)

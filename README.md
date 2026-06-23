@@ -1,6 +1,6 @@
 # RTG Task Board
 
-Unified inbox and focus view for RTG engineers — Jira, GitLab, Calendar, Kimai, and manual todos. See [specs/mission.md](specs/mission.md) for scope and [specs/roadmap.md](specs/roadmap.md) for build phases.
+Unified inbox and focus view for RTG engineers — Jira, GitLab, Calendar, Kimai, and manual todos. See [specs/mission.md](specs/mission.md) for scope, [specs/roadmap.md](specs/roadmap.md) for build phases, and [specs/style-guide.md](specs/style-guide.md) for RTG branding.
 
 ## Local development (Phase 0)
 
@@ -16,6 +16,14 @@ Subsequent runs:
 
 ```bash
 docker compose up
+```
+
+`docker-compose.override.yml` is loaded automatically: the app runs `npm run dev` with your source bind-mounted and hot reload. `node_modules` live in a named volume so they stay Linux-native inside the container.
+
+Production-like run (built image, `npm start`, no bind mount):
+
+```bash
+docker compose -f docker-compose.yml up --build
 ```
 
 Open **http://localhost:3000** — you should see a minimal "Task Board" page with no login.

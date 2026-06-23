@@ -1,0 +1,43 @@
+---
+description: Run npm/npx inside the Docker app container, not on the host
+alwaysApply: true
+---
+
+# Run npm in Docker
+
+This project is Docker-first. Run Node/npm tooling inside the `app` service so versions and native deps match the image (`node:20-alpine`), not the host OS.
+
+## Required pattern
+
+| Task | Command |
+|------|---------|
+| npm script (lint, build, test, …) | `docker compose exec app npm run <script>` |
+| npx / one-off CLI | `docker compose exec app npx <args>` |
+| npm install (add/remove deps) | `docker compose exec app npm install` (updates lockfile on host; `node_modules` in container volume) |
+
+**Never** run bare `npm`, `npx`, or `node` on the host for this repo.
+
+## Before running commands
+
+1. Ensure the stack is up: `docker compose up -d` (or `docker compose up --build` on first run / after Dockerfile changes).
+2. Confirm `app` is running: `docker compose ps`.
+
+If `app` is not running and you need a one-off command without starting the full stack:
+
+```bash
+docker compose run --rm app npm run <script>
+```
+
+## Host-only exceptions
+
+These stay on the host — they orchestrate containers, not Node:
+
+- `docker compose` / `docker` (up, down, ps, logs, exec, run, build)
+- `git`, `curl`, file edits, and other non-Node tooling
+
+## Why
+
+- Matches [validation specs](specs/) and README (`docker compose up` is the run path).
+- Avoids host/container Node version drift and platform-specific `node_modules` (e.g. linux vs macOS binaries).
+- Dev override bind-mounts source for hot reload; `node_modules` stay in the `app-node-modules` volume.
+- Production-like validation: `docker compose -f docker-compose.yml up --build` (skips `docker-compose.override.yml`).

@@ -2,7 +2,7 @@
 
 Unify RTG engineers' work items into one prioritization and time-tracking surface.
 
-See also: [tech-stack.md](tech-stack.md) · [roadmap.md](roadmap.md)
+See also: [tech-stack.md](tech-stack.md) · [roadmap.md](roadmap.md) · [style-guide.md](style-guide.md)
 
 ---
 

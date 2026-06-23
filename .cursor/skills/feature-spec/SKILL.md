@@ -32,6 +32,7 @@ Read before any other action:
 - [specs/roadmap.md](../../specs/roadmap.md) — phase goals and done-when criteria
 - [specs/mission.md](../../specs/mission.md) — principles, non-goals, success criteria
 - [specs/tech-stack.md](../../specs/tech-stack.md) — stack choices and constraints
+- [specs/style-guide.md](../../specs/style-guide.md) — RTG branding, typography, color tokens
 - Existing `specs/*/requirements.md` files — which phases are already specced
 
 ### Step 2: Detect next phase
@@ -46,18 +47,21 @@ Derive identifiers:
 
 | Use | Pattern | Example (Phase 1 — Auth & users) |
 |-----|---------|----------------------------------|
-| Branch | `phase-N-short-name` | `phase-1-auth` |
+| **Spec branch** (this workflow) | `phase-N-short-name-spec` | `phase-1-auth-spec` |
+| **Implementation branch** (later) | `phase-N-short-name` | `phase-1-auth` |
 | Spec directory | `specs/YYYY-MM-DD-short-name/` | `specs/2026-06-22-auth/` |
 | Short name | Lowercase roadmap name; `&` → drop or `and`; spaces → hyphens; strip punctuation | `auth-users` or `auth` |
 
 Use today's date (ISO `YYYY-MM-DD`) for the directory prefix.
 
+**Branch split:** Spec docs merge on `phase-N-short-name-spec`. Application code merges on `phase-N-short-name` (no `-spec` suffix). `validation.md` references the **implementation** branch — the merge gate for shipped code, not the spec-only branch.
+
 ### Step 3: Create branch
 
-Create and switch to the branch from a clean base (usually `main`):
+Create and switch to the **spec** branch from a clean base (usually `main` or `master`):
 
 ```bash
-git checkout main && git pull --ff-only 2>/dev/null; git checkout -b phase-N-short-name
+git checkout main && git pull --ff-only 2>/dev/null; git checkout -b phase-N-short-name-spec
 ```
 
 If the branch already exists, check it out instead of failing. If the working tree has uncommitted changes, warn the user before switching.
@@ -87,20 +91,27 @@ Create `specs/YYYY-MM-DD-short-name/` with:
 | File | Purpose |
 |------|---------|
 | `requirements.md` | Scope, in/out of scope, decisions, context |
-| `plan.md` | Numbered task groups with `- [ ]` checkboxes for resumable implementation |
+| `plan.md` | Numbered task groups with per-task `- [ ]` checkboxes for agent-trackable implementation |
 | `validation.md` | Merge gate — how to know implementation succeeded |
 
-Use templates and style from [reference.md](reference.md). Match the tone and structure of [specs/2026-06-22-scaffold/](../../specs/2026-06-22-scaffold/) unless the user requests otherwise. Every `plan.md` task must be a `- [ ]` checkbox so implementation can resume after interruption.
+Use templates and style from [reference.md](reference.md). Match the tone and structure of [specs/2026-06-22-auth/](../../specs/2026-06-22-auth/) unless the user requests otherwise.
 
-Cross-link: each file references the other two; all three link to `../mission.md`, `../tech-stack.md`, and `../roadmap.md`.
+**`plan.md` checklist rules (required):**
 
-`validation.md` must include the branch name and a checklist table with pass criteria concrete enough to run manually.
+1. **Per-group tasks** — under each `## N.` heading, every deliverable is `- [ ]` / `- [x]` (no plain bullets).
+2. **Resume** — implementation agents read `plan.md` first and check off tasks as they complete them.
+
+Plain bullet lists in `plan.md` are not allowed for deliverables.
+
+Cross-link: each file references the other two; all three link to `../mission.md`, `../tech-stack.md`, `../roadmap.md`, and `../style-guide.md`.
+
+`validation.md` must include the **implementation** branch name (`phase-N-short-name`, no `-spec`) and a checklist table with pass criteria concrete enough to run manually.
 
 ### Step 6: Summarize
 
 Report:
 
-- Phase specced and branch name
+- Phase specced and **spec branch** name (`phase-N-short-name-spec`)
 - Path to the new spec directory
 - Open decisions captured in `requirements.md`
 - Reminder that specs are uncommitted unless the user asks to commit
@@ -117,4 +128,5 @@ Do **not** commit unless the user explicitly asks.
 ## Additional resources
 
 - Full file templates: [reference.md](reference.md)
-- Canonical example: [specs/2026-06-22-scaffold/](../../specs/2026-06-22-scaffold/)
+- Canonical `plan.md`: [specs/2026-06-22-auth/plan.md](../../specs/2026-06-22-auth/plan.md)
+- Earlier phase specs: [specs/2026-06-22-scaffold/](../../specs/2026-06-22-scaffold/)

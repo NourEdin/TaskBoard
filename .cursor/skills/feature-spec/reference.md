@@ -2,7 +2,7 @@
 
 Use these structures when writing `requirements.md`, `plan.md`, and `validation.md`. Adapt sections to the phase; remove sections that do not apply.
 
-Canonical completed example: [specs/2026-06-22-scaffold/](../../specs/2026-06-22-scaffold/).
+Canonical `plan.md` example: [specs/2026-06-22-auth/](../../specs/2026-06-22-auth/plan.md). Other spec files: [specs/2026-06-22-scaffold/](../../specs/2026-06-22-scaffold/).
 
 ---
 
@@ -13,7 +13,7 @@ Canonical completed example: [specs/2026-06-22-scaffold/](../../specs/2026-06-22
 
 Roadmap phase: **N — [Name]** · Spec date: YYYY-MM-DD
 
-See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [roadmap.md](../roadmap.md)
+See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [roadmap.md](../roadmap.md) · [style-guide.md](../style-guide.md)
 
 ---
 
@@ -51,6 +51,7 @@ See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [r
 - [Roadmap Phase N](../roadmap.md) — Done when: [quote or paraphrase]
 - [Mission](../mission.md) — [relevant principle]
 - [Tech stack](../tech-stack.md) — [relevant choices]
+- [Style guide](../style-guide.md) — [relevant tokens or patterns, when UI is in scope]
 ```
 
 ---
@@ -90,11 +91,11 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 Guidelines:
 
 - Number groups sequentially (`## 1.`, `## 2.`, …).
-- Every task is a Markdown checkbox: `- [ ]` unchecked, `- [x]` when complete.
+- **Every task** under a group heading must be a Markdown checkbox (`- [ ]` / `- [x]`). No plain `-` bullets for deliverables.
 - Last group is usually smoke verification pointing at `validation.md`.
 - Tasks are imperative and small enough to complete in one sitting.
 - Prefer boring, minimal steps — mission: "deletion over addition; boring over clever."
-- **Resume:** When continuing implementation, read `plan.md` first; do not redo checked tasks; work forward from the first `- [ ]`.
+- **Agent workflow:** On implementation, read `plan.md` first; after completing a task, edit the file to `- [x]`; do not redo checked items; work forward from the first unchecked `- [ ]`.
 
 ---
 
@@ -103,7 +104,7 @@ Guidelines:
 ```markdown
 # Phase N — [Name]: Validation
 
-Merge gate for Phase N. All checks must pass before merging `phase-N-short-name` and starting Phase N+1 spec work.
+Merge gate for Phase N implementation. All checks must pass before merging `phase-N-short-name` (implementation branch — no `-spec` suffix) and starting Phase N+1 spec work. Spec docs merge separately on `phase-N-short-name-spec`.
 
 Spec: [requirements.md](requirements.md) · Plan: [plan.md](plan.md)
 
@@ -143,7 +144,7 @@ Guidelines:
 
 - Every check must be runnable — prefer `curl`, `docker compose`, browser steps, or `git` checks.
 - Include at least one check that maps directly to the roadmap "Done when" row.
-- Reference the exact branch name (`phase-N-short-name`).
+- Reference the exact **implementation** branch name (`phase-N-short-name`). Spec work uses `phase-N-short-name-spec`.
 - For Docker phases: include compose health and HTTP smoke checks when applicable.
 
 ---

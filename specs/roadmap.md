@@ -2,7 +2,7 @@
 
 Very small phases — each shippable in days, solo-fast pace. Every phase ends with something runnable via `docker compose up`.
 
-Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.md](tech-stack.md)
+Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.md](tech-stack.md) · Visual standards: [style-guide.md](style-guide.md)
 
 **MVP boundary:** Phases 0–7.
 
@@ -10,23 +10,25 @@ Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.m
 
 ## Phases
 
-| Phase | Goal | Done when |
-|-------|------|-----------|
-| **0 — Scaffold** | Repo runnable locally | `docker compose up` serves Next.js; Postgres healthy; empty dashboard without login |
-| **1 — Auth & users** | Per-user basic auth | Register/login/logout; password hashing; session cookie |
-| **2 — Manual todos** | Personal todo list | CRUD manual todos; appear on dashboard |
-| **3 — Dashboard shell** | Unified layout | Task list UI, empty states, source badges, in-app "focus" section placeholder |
-| **4 — Jira read** | Jira in the inbox | User stores Jira token; fetch assigned/open tickets; display in list |
-| **5 — Priority rules (Jira)** | Focus view v1 | Highlight in-progress Jira + stale "waiting for review" (default constant until phase 11) |
-| **6 — Kimai timer** | Time tracking hook | Select task → start/stop Kimai timer; show active timer state |
-| **7 — MVP polish** | Daily driver | Unified sorting, loading/error states, refresh; dogfood daily |
-| **8 — GitLab MRs** | Second source | Per-user GitLab token; MRs pending your review + owned MRs awaiting review |
-| **9 — Priority rules (GitLab)** | Full README rules for code review | Stale-review highlighting for GitLab + Jira |
-| **10 — Google Calendar** | Calendar in inbox | OAuth; upcoming events on dashboard |
-| **11 — User settings** | Configurable thresholds | Per-user stale thresholds; manage integration tokens in UI |
-| **12 — Calendar → Kimai** | Time-tracking for events | Create Kimai entries from calendar events (manual or optional auto) |
-| **13 — Google Auth** | Stakeholder-approved SSO | Google OAuth sign-in; link to existing accounts; password login optional or retired per policy |
-| **14 — Internal LLM todos** | Chat-assisted todos | In-app chat; LLM proposes/adds manual todos (provider TBD) |
+**Progress:** Mark a phase `- [x]` when its "Done when" criteria are met, validation for that phase passes, and `docker compose up` still works. On resume, start at the **first unchecked** phase — read its spec under `specs/` (if present) before implementing or speccing.
+
+| Status | Phase | Goal | Done when |
+|--------|-------|------|-----------|
+| - [x] | **0 — Scaffold** | Repo runnable locally | `docker compose up` serves Next.js; Postgres healthy; empty dashboard without login |
+| - [ ] | **1 — Auth & users** | Per-user basic auth | Register/login/logout; password hashing; session cookie |
+| - [ ] | **2 — Manual todos** | Personal todo list | CRUD manual todos; appear on dashboard |
+| - [ ] | **3 — Dashboard shell** | Unified layout | Task list UI, empty states, source badges, in-app "focus" section placeholder; RTG branding per [style-guide.md](style-guide.md) (fonts, dark theme, semantic color tokens) |
+| - [ ] | **4 — Jira read** | Jira in the inbox | User stores Jira token; fetch assigned/open tickets; display in list |
+| - [ ] | **5 — Priority rules (Jira)** | Focus view v1 | Highlight in-progress Jira + stale "waiting for review" (default constant until phase 11) |
+| - [ ] | **6 — Kimai timer** | Time tracking hook | Select task → start/stop Kimai timer; show active timer state |
+| - [ ] | **7 — MVP polish** | Daily driver | Unified sorting, loading/error states, refresh; dogfood daily |
+| - [ ] | **8 — GitLab MRs** | Second source | Per-user GitLab token; MRs pending your review + owned MRs awaiting review |
+| - [ ] | **9 — Priority rules (GitLab)** | Full README rules for code review | Stale-review highlighting for GitLab + Jira |
+| - [ ] | **10 — Google Calendar** | Calendar in inbox | OAuth; upcoming events on dashboard |
+| - [ ] | **11 — User settings** | Configurable thresholds | Per-user stale thresholds; manage integration tokens in UI |
+| - [ ] | **12 — Calendar → Kimai** | Time-tracking for events | Create Kimai entries from calendar events (manual or optional auto) |
+| - [ ] | **13 — Google Auth** | Stakeholder-approved SSO | Google OAuth sign-in; link to existing accounts; password login optional or retired per policy |
+| - [ ] | **14 — Internal LLM todos** | Chat-assisted todos | In-app chat; LLM proposes/adds manual todos (provider TBD) |
 
 **Gate:** Phase 13 starts only after stakeholder approval for Google OAuth (identity provider, allowed domains, account-linking policy).
 

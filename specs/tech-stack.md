@@ -1,6 +1,6 @@
 # Tech stack
 
-Concrete choices for RTG TaskBoard. Boundaries and non-goals in [mission.md](mission.md). Build order in [roadmap.md](roadmap.md).
+Concrete choices for RTG TaskBoard. Boundaries and non-goals in [mission.md](mission.md). Build order in [roadmap.md](roadmap.md). Visual standards in [style-guide.md](style-guide.md).
 
 ---
 
@@ -8,7 +8,9 @@ Concrete choices for RTG TaskBoard. Boundaries and non-goals in [mission.md](mis
 
 - **Framework:** Next.js (App Router) + React + TypeScript.
 - **UI:** Server components where sensible; client components for dashboard, timer controls, and interactive lists.
-- **Styling:** Tailwind CSS (minimal boilerplate, fast solo iteration).
+- **Styling:** Tailwind CSS v4 (minimal boilerplate, fast solo iteration). Colors, typography, and component patterns follow [style-guide.md](style-guide.md) (aligned with [robustagroup.com](https://robustagroup.com/)).
+- **Fonts:** Raleway (body/UI) and Nunito Sans (headings) via `next/font/google` — see style guide.
+- **Theme:** Dark-first semantic tokens (`--background`, `--primary`, etc.) defined in `app/globals.css`; no light-mode toggle in v1.
 
 ---
 
@@ -16,8 +18,12 @@ Concrete choices for RTG TaskBoard. Boundaries and non-goals in [mission.md](mis
 
 - **Orchestration:** Docker Compose.
 - **Services:**
-  - `app` — Next.js application.
-  - `db` — PostgreSQL.
+  - `app` — Next.js application (`node:20-alpine`).
+  - `db` — PostgreSQL 16.
+- **Image:** Multi-stage `Dockerfile` — shared `npm ci` base, `dev` target (`npm run dev`), `production` target (`npm run build` + `npm start`).
+- **Local dev (default):** `docker-compose.override.yml` merges automatically on `docker compose up` — source bind-mounted for hot reload; `node_modules` in a named volume (`app-node-modules`) so deps stay Linux-native inside the container.
+- **Production-like run:** `docker compose -f docker-compose.yml up --build` (skips override; matches validation specs).
+- **Node tooling:** Run `npm` / `npx` inside the `app` container (`docker compose exec app …`), not on the host.
 - **Access:** Self-hosted internal URL; TLS at reverse proxy when RTG infra requires it.
 - **Hostname:** Placeholder until ops assigns (e.g. `taskboard.rtg.internal`).
 
