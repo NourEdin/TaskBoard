@@ -8,7 +8,9 @@ services:
     volumes:
       - .:/app
       - app-node-modules:/app/node_modules
+      - app-playwright-browsers:/ms-playwright
     environment:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-taskboard}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-taskboard}
       SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-replace-with-openssl-rand-base64-32}
@@ -17,3 +19,4 @@ services:
 
 volumes:
   app-node-modules:
+  app-playwright-browsers:

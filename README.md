@@ -58,7 +58,7 @@ docker compose exec app npm test
 docker compose exec app npm run test:e2e
 ```
 
-Install Playwright browsers once per container image (if E2E fails with a missing-browser error):
+Playwright browser binaries are stored in the `app-playwright-browsers` named volume (via `PLAYWRIGHT_BROWSERS_PATH`), so they survive container rebuilds. Install Chromium once per fresh volume (if E2E fails with a missing-browser error):
 
 ```bash
 docker compose exec app npx playwright install chromium
