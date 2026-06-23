@@ -41,7 +41,8 @@ This satisfies the roadmap done-when: **task list UI, empty states, source badge
 | Reusable `SourceBadge` component for all sources | Phase 4+ unless needed for Manual only |
 | Unified task row abstraction for Jira rows | Phase 4 — Jira read |
 | Kimai timer UI | Phase 6 — Kimai timer |
-| Sorting, refresh, loading/error states for integrations | Phase 7 — MVP polish |
+| Sorting, manual refresh, loading/error states across all integration sections | Phase 7 — MVP polish |
+| Jira-section pagination, filter, sort, search | Phase 4 — Jira read |
 | User settings, integration token UI | Phase 11 — User settings |
 | Footer with company name | Later polish |
 | New unit tests for layout-only changes | E2E shell coverage only per decision |

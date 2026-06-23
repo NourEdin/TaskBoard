@@ -43,17 +43,22 @@ docker compose exec app npm run db:migrate
 | 5   | Profile dropdown           | Log in; open profile dropdown in top nav                         | **Integrations** link visible; navigates to `/settings/integrations`                                                 |
 | 6   | Save Jira token            | On integrations page, submit API token                           | Success feedback; token **not** shown in plaintext on reload; row in DB has encrypted value (not equal to plaintext) |
 | 7   | No token empty state       | New user, no token: open `/`                                     | Jira section shows connect/settings prompt; Inbox/manual todos still work                                            |
-| 8   | Jira list (real or mocked) | User with token + open assigned issues (or E2E mock)             | Jira section lists issues with key, summary, status, priority                                                        |
+| 8   | Jira list (real or mocked) | User with token + open assigned issues (or E2E mock)             | Jira section lists issues with key, summary, project, status, priority                                               |
 | 9   | Link to Jira               | Click issue key/summary link                                     | Opens `{JIRA_SITE_URL}/browse/{KEY}` in new tab                                                                      |
-| 10  | Separate sections          | View `/` with todos + Jira issues                                | **Inbox** contains manual todos only; **Jira** section is separate below                                             |
-| 11  | Focus unchanged            | View `/`                                                         | Focus section still placeholder empty card (Phase 3)                                                                 |
-| 12  | Jira badge                 | Inspect Jira row                                                 | Blue-accent **Jira** source badge per style guide                                                                    |
-| 13  | API error handling         | Temporarily set invalid token or bad `JIRA_SITE_URL`; reload `/` | Jira section shows error message; Inbox unaffected                                                                   |
-| 14  | Per-user isolation         | User A saves token; log in as User B                             | User B does not see User A's issues or token state                                                                   |
-| 15  | Unit tests                 | `docker compose exec app npm test`                               | All tests pass (JQL, mapper, encryption helpers)                                                                     |
-| 16  | E2E tests                  | `docker compose exec app npm run test:e2e`                       | Jira-read spec passes with mocked API                                                                                |
-| 17  | Roadmap alignment          | Compare to [roadmap Phase 4](../roadmap.md)                      | User stores Jira token; assigned/open tickets fetched; displayed in list                                             |
-| 18  | Compose still runnable     | `docker compose down && docker compose up`                       | Stack starts; saved token persists; dashboard loads                                                                  |
+| 10  | List toolbar               | View Jira section with issues                                    | Search field; filters for project, priority, status; sort control; pagination controls visible                       |
+| 11  | Search                     | Enter issue key or summary substring in search; submit/navigate  | List narrows to matching issues; clearing search restores full list                                                  |
+| 12  | Filter                     | Select project, priority, or status filter                        | List shows only matching issues; "All" clears that filter                                                            |
+| 13  | Sort                       | Change sort field (project / priority / status) and direction    | Row order updates per selection (visible on mock or real data)                                                       |
+| 14  | Pagination                 | Open assigned issues spanning more than one page (or E2E mock)   | Next/previous (or equivalent) navigates pages; page indicator accurate; URL params reflect page state                |
+| 15  | Separate sections          | View `/` with todos + Jira issues                                | **Inbox** contains manual todos only; **Jira** section is separate below                                             |
+| 16  | Focus unchanged            | View `/`                                                         | Focus section still placeholder empty card (Phase 3)                                                                 |
+| 17  | Jira badge                 | Inspect Jira row                                                 | Blue-accent **Jira** source badge per style guide                                                                    |
+| 18  | API error handling         | Temporarily set invalid token or bad `JIRA_SITE_URL`; reload `/` | Jira section shows error message; Inbox unaffected                                                                   |
+| 19  | Per-user isolation         | User A saves token; log in as User B                             | User B does not see User A's issues or token state                                                                   |
+| 20  | Unit tests                 | `docker compose exec app npm test`                               | All tests pass (JQL, mapper, sanitization, encryption helpers)                                                         |
+| 21  | E2E tests                  | `docker compose exec app npm run test:e2e`                       | Jira-read spec passes with server-side fixture (no real Jira HTTP; any `JIRA_SITE_URL` is fine)                    |
+| 22  | Roadmap alignment          | Compare to [roadmap Phase 4](../roadmap.md)                      | User stores Jira token; assigned/open tickets fetched; paginated filterable searchable list displayed               |
+| 23  | Compose still runnable     | `docker compose down && docker compose up`                       | Stack starts; saved token persists; dashboard loads                                                                  |
 
 
 ---
@@ -69,16 +74,16 @@ Phase-specific gate for **phase-security-check**; baseline in [security-baseline
 | S2  | Encryption key from env  | Grep source for `ENCRYPTION_KEY`                                  | Read from `process.env` only; documented in `.env.example`; no hardcoded key                                          |
 | S3  | Token never client-side  | Save token; view page source / Network tab                        | Token not in HTML, props to client components, or API responses                                                       |
 | S4  | Credential isolation     | User A saves token; inspect as User B                             | User B has no row or empty state; cannot read A's token                                                               |
-| S5  | JQL injection            | Read Jira client — JQL construction                               | JQL from fixed template + server-derived user identity; no raw user string in JQL                                     |
+| S5  | JQL injection            | Read Jira client — JQL construction                               | JQL from fixed template + server-derived user identity; search/filter/sort params sanitized; no raw unsanitized user string in JQL |
 | S6  | External link safety     | Inspect Jira issue links in DOM                                   | `target="_blank"` with `rel="noopener noreferrer"`                                                                    |
-| S7  | Outbound URL control     | Read outbound Jira HTTP client                                    | Base URL from `JIRA_SITE_URL` env only; no user-controlled host (complements A05/A10; not a standalone 2025 category) |
+| S7  | Outbound URL control     | Read outbound Jira HTTP client                                    | Base URL from `JIRA_SITE_URL` env only; no user-controlled host. E2E fixture header ignored in production. |
 
 
 ---
 
 ## Merge criteria
 
-- All checks above pass (checks 8–9 may use E2E mocks; optional real-Jira spot-check recommended before merge).
+- All checks above pass (checks 8–14 may use E2E mocks; optional real-Jira spot-check recommended before merge).
 - Spec docs present under `specs/2026-06-23-jira-read/`.
 - Branch `**phase-4-jira-read`** ready for review; Phase 5 (Priority rules — Jira) spec can begin after merge.
 
@@ -89,5 +94,6 @@ Phase-specific gate for **phase-security-check**; baseline in [security-baseline
 - Manual validation against **real Jira Cloud** is recommended once before merge even when E2E uses mocks.
 - Check #6: verify encryption — `encrypted_token` column must not store plaintext API token.
 - Phase 4 does not add focus priority rules, Kimai timer, or manual refresh — those are later phases.
+- Phase 4 **does** include Jira-section pagination, filter, sort, and search; global cross-source search remains [backlog](../backlog/2026-06-23-unified-search.md).
 - Jira auth uses **login email + API token**; if RTG Jira email differs from Task Board email, users will see API errors until a separate email field is added (out of scope for Phase 4).
 
