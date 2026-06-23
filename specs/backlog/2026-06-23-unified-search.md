@@ -99,5 +99,6 @@ Directly supports the mission problem: tasks buried across platforms and hard to
 ## Notes
 
 - Natural home: new roadmap phase after **10 — Google Calendar** (or **11 — User settings** if token UI must land first), possibly split into incremental slices per source.
+- **Phase 4** adds search/filter/sort/pagination scoped to the **Jira section** on `/` — not the global top-nav search described here.
 - Reuse integration code from inbox/fetch paths where possible; avoid a second parallel integration layer.
 - Consider whether inbox refresh and search can share API client modules introduced in phases 4+.
