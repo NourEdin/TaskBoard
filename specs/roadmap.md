@@ -29,8 +29,11 @@ Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.m
 | - [ ] | **12 — Calendar → Kimai** | Time-tracking for events | Create Kimai entries from calendar events (manual or optional auto) |
 | - [ ] | **13 — Google Auth** | Stakeholder-approved SSO | Google OAuth sign-in; link to existing accounts; password login optional or retired per policy |
 | - [ ] | **14 — Internal LLM todos** | Chat-assisted todos | In-app chat; LLM proposes/adds manual todos (provider TBD) |
+| - [ ] | **15 — Code quality toolchain** | Automated quality gates | Prettier + `typecheck`; Husky/lint-staged; GitHub Actions (lint, typecheck, test, build); `npm audit` + gitleaks |
 
 **Gate:** Phase 13 starts only after stakeholder approval for Google OAuth (identity provider, allowed domains, account-linking policy).
+
+**Note:** Phase 15 is listed last but may start after **Phase 7 (MVP polish)** once the app is stable enough for CI — it does not depend on phases 8–14.
 
 ---
 
@@ -53,9 +56,12 @@ flowchart TD
   P1 --> P13[Phase13_GoogleAuth]
   P7 --> P13
   P13 --> P14[Phase14_LLMTodos]
+  P7 --> P15[Phase15_CodeQuality]
 ```
 
 Phase 13 also requires **stakeholder approval** (organizational gate, not a code dependency).
+
+Phase 15 may begin after Phase 7; phases 8–14 are not prerequisites.
 
 ---
 
@@ -66,4 +72,4 @@ Phase 13 also requires **stakeholder approval** (organizational gate, not a code
 - **MVP (0–7):** Manual todos + Jira + Kimai + Jira focus rules; basic username/password auth (phase 1).
 - **Post-MVP:** GitLab (8–9), Calendar (10), then full priority rules across sources.
 - **Stakeholder-gated:** Google Auth (13) — OAuth login after approval; does not block MVP or integration phases.
-- **Deferred:** Internal LLM todos (14); Freshdesk omitted per [mission.md](mission.md).
+- **Deferred:** Internal LLM todos (14); code quality CI/tooling (15 — may start after MVP); Freshdesk omitted per [mission.md](mission.md).
