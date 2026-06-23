@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import {
   deleteTodoAction,
   toggleTodoAction,
@@ -28,6 +28,7 @@ const inputClassName =
 export function TodoRow({ todo }: { todo: Todo }) {
   const [editing, setEditing] = useState(false);
   const [completed, setCompleted] = useState(todo.completed);
+  const [isTogglePending, startToggleTransition] = useTransition();
   const [state, formAction, pending] = useActionState(
     updateTodoTitleAction,
     initialState,
@@ -37,30 +38,31 @@ export function TodoRow({ todo }: { todo: Todo }) {
     setCompleted(todo.completed);
   }, [todo.completed]);
 
+  function handleToggle(nextCompleted: boolean) {
+    setCompleted(nextCompleted);
+
+    startToggleTransition(async () => {
+      const formData = new FormData();
+      formData.set("id", todo.id);
+      formData.set("completed", String(nextCompleted));
+      await toggleTodoAction(formData);
+    });
+  }
+
   return (
     <li className="border-b border-border last:border-b-0">
       <div className="flex flex-col gap-3 px-4 py-3 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
-          <form action={toggleTodoAction} className="shrink-0">
-            <input type="hidden" name="id" value={todo.id} />
+          <label className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
             <input
-              type="hidden"
-              name="completed"
-              value={String(todo.completed)}
+              type="checkbox"
+              checked={completed}
+              onChange={(event) => handleToggle(event.target.checked)}
+              disabled={isTogglePending}
+              className="size-5 rounded border-input accent-primary focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background disabled:opacity-60"
+              aria-label={`Toggle complete for "${todo.title}"`}
             />
-            <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
-              <input
-                type="checkbox"
-                checked={completed}
-                onChange={(event) => {
-                  setCompleted((current) => !current);
-                  event.currentTarget.form?.requestSubmit();
-                }}
-                className="size-5 rounded border-input accent-primary focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
-                aria-label={`Mark "${todo.title}" as ${completed ? "incomplete" : "complete"}`}
-              />
-            </label>
-          </form>
+          </label>
 
           <span className="shrink-0 rounded-[var(--radius)] bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
             Manual

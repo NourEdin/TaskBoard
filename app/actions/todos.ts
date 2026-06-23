@@ -46,7 +46,7 @@ export async function toggleTodoAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const completed = formData.get("completed") === "true";
 
-  await updateTodo(userId, id, { completed: !completed });
+  await updateTodo(userId, id, { completed });
   revalidatePath("/");
 }
 

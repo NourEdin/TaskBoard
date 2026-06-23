@@ -47,14 +47,21 @@ test.describe("manual todos", () => {
     await page.getByRole("button", { name: "Add todo" }).click();
 
     const title = page.getByText("Walk the dog");
+    const checkbox = page.getByRole("checkbox", {
+      name: /Toggle complete for "Walk the dog"/,
+    });
+
     await expect(title).toBeVisible();
     await expect(title).not.toHaveClass(/line-through/);
+    await expect(checkbox).not.toBeChecked();
 
-    await page
-      .getByRole("checkbox", { name: /Mark "Walk the dog" as complete/ })
-      .click();
-
+    await checkbox.click();
     await expect(title).toHaveClass(/line-through/);
+    await expect(checkbox).toBeChecked();
+
+    await checkbox.click();
+    await expect(title).not.toHaveClass(/line-through/);
+    await expect(checkbox).not.toBeChecked();
   });
 
   test("deletes a todo", async ({ page }) => {
