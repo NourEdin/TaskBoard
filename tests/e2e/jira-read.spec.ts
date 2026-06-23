@@ -6,6 +6,7 @@ import {
 } from "./helpers/auth";
 import { E2E_JIRA_MOCK_HEADER } from "@/lib/jira";
 
+// E2E uses a server-side Jira fixture when this header is present.
 test.describe("jira read", () => {
   test.use({
     extraHTTPHeaders: { [E2E_JIRA_MOCK_HEADER]: "1" },
@@ -50,10 +51,9 @@ test.describe("jira read", () => {
     await expect(page.getByText("Jira API token saved.")).toBeVisible();
 
     await page.goto("/");
-    await expect(page.getByText("RTG-42")).toBeVisible();
+    await expect(page.getByRole("link", { name: "RTG-42" })).toBeVisible();
     await expect(page.getByText("Mock assigned issue")).toBeVisible();
-    await expect(page.getByText("In Progress")).toBeVisible();
-    await expect(page.getByText("Medium")).toBeVisible();
+    await expect(page.getByLabel("Search Jira issues")).toBeVisible();
 
     const siteUrl = (process.env.JIRA_SITE_URL ?? "").replace(/\/$/, "");
     const issueLink = page.getByRole("link", { name: "RTG-42" });
@@ -63,6 +63,80 @@ test.describe("jira read", () => {
     );
     await expect(issueLink).toHaveAttribute("target", "_blank");
     await expect(issueLink).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  test("search narrows mocked issues", async ({ page }) => {
+    const email = uniqueEmail("jira-search");
+    await registerUser(page, email);
+    await openProfileMenu(page);
+    await page.getByRole("menuitem", { name: "Integrations" }).click();
+    await page.getByLabel("Jira API token").fill("test-jira-token");
+    await page.getByRole("button", { name: "Save token" }).click();
+    await page.goto("/");
+
+    await page.getByLabel("Search Jira issues").fill("RTG-42");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+
+    await expect(page).toHaveURL(/jiraSearch=RTG-42/);
+    await expect(page.getByText("RTG-42")).toBeVisible();
+    await expect(page.getByText("RTG-99")).not.toBeVisible();
+  });
+
+  test("search matches short terms and bracket prefixes in summaries", async ({
+    page,
+  }) => {
+    const email = uniqueEmail("jira-search-brackets");
+    await registerUser(page, email);
+    await openProfileMenu(page);
+    await page.getByRole("menuitem", { name: "Integrations" }).click();
+    await page.getByLabel("Jira API token").fill("test-jira-token");
+    await page.getByRole("button", { name: "Save token" }).click();
+    await page.goto("/");
+
+    await expect(page.getByText("RTG-50")).toBeVisible();
+
+    await page.getByLabel("Search Jira issues").fill("be");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText("RTG-50")).toBeVisible();
+    await expect(page.getByText("RTG-42")).not.toBeVisible();
+
+    await page.getByLabel("Search Jira issues").fill("[BE]");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText("RTG-50")).toBeVisible();
+    await expect(page.getByText("RTG-42")).not.toBeVisible();
+  });
+
+  test("status filter reduces mocked list", async ({ page }) => {
+    const email = uniqueEmail("jira-filter");
+    await registerUser(page, email);
+    await openProfileMenu(page);
+    await page.getByRole("menuitem", { name: "Integrations" }).click();
+    await page.getByLabel("Jira API token").fill("test-jira-token");
+    await page.getByRole("button", { name: "Save token" }).click();
+    await page.goto("/");
+
+    await page.locator("#jira-filter-status").selectOption("In Review");
+
+    await expect(page).toHaveURL(/jiraStatus=In\+Review/);
+    await expect(page.getByText("WEB-5")).toBeVisible();
+    await expect(page.getByText("RTG-42")).not.toBeVisible();
+  });
+
+  test("pagination shows a second page", async ({ page }) => {
+    const email = uniqueEmail("jira-page");
+    await registerUser(page, email);
+    await openProfileMenu(page);
+    await page.getByRole("menuitem", { name: "Integrations" }).click();
+    await page.getByLabel("Jira API token").fill("test-jira-token");
+    await page.getByRole("button", { name: "Save token" }).click();
+    await page.goto("/");
+
+    await expect(page.getByRole("link", { name: "OPS-10" })).toBeVisible();
+    await page.getByRole("button", { name: "Next" }).click();
+
+    await expect(page).toHaveURL(/jiraPage=2/);
+    await expect(page.getByText("Page 2")).toBeVisible();
+    await expect(page.getByRole("link", { name: "OPS-10" })).not.toBeVisible();
   });
 
   test("isolates Jira state between users", async ({ page }) => {

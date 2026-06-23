@@ -1,13 +1,35 @@
+import {
+  JIRA_PAGE_SIZE,
+  type JiraListFilters,
+  type JiraListParams,
+  type JiraSortDirection,
+  type JiraSortField,
+} from "@/lib/jira-list-params";
+
 export type JiraIssue = {
   key: string;
   summary: string;
+  project: string;
   status: string;
   priority: string;
   url: string;
 };
 
+export type JiraFilterOptions = {
+  projects: string[];
+  priorities: string[];
+  statuses: string[];
+};
+
 export type JiraFetchResult =
-  | { ok: true; issues: JiraIssue[] }
+  | {
+      ok: true;
+      issues: JiraIssue[];
+      filterOptions: JiraFilterOptions;
+      nextPageToken?: string | null;
+      isLast: boolean;
+      page: number;
+    }
   | { ok: false; error: string };
 
 type JiraSearchIssue = {
@@ -16,6 +38,7 @@ type JiraSearchIssue = {
     summary?: string;
     status?: { name?: string };
     priority?: { name?: string };
+    project?: { key?: string; name?: string };
   };
 };
 
@@ -25,8 +48,107 @@ type JiraSearchResponse = {
   nextPageToken?: string | null;
 };
 
-export function buildAssigneeOpenJql(): string {
-  return "assignee = currentUser() AND statusCategory != Done";
+const JQL_UNSAFE_PATTERN = /["\\\n\r]/;
+
+/** Jira text search ignores indexed terms shorter than this length. */
+export const JIRA_TEXT_SEARCH_MIN_LENGTH = 3;
+
+/** Lucene operators in summary ~ queries that need client-side substring matching. */
+const JIRA_LUCENE_SPECIAL_PATTERN = /[[\]{}()+\\/:^~*?!&|]/;
+
+export function sanitizeJqlLiteral(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || JQL_UNSAFE_PATTERN.test(trimmed)) {
+    return null;
+  }
+  return trimmed.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+export function sanitizeJqlSearchTerm(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || JQL_UNSAFE_PATTERN.test(trimmed)) {
+    return null;
+  }
+  return trimmed.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+export function needsClientSideJiraSearch(search: string): boolean {
+  const trimmed = search.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (sanitizeJqlSearchTerm(trimmed) === null) {
+    return true;
+  }
+  if (trimmed.length < JIRA_TEXT_SEARCH_MIN_LENGTH) {
+    return true;
+  }
+  return JIRA_LUCENE_SPECIAL_PATTERN.test(trimmed);
+}
+
+export function issueMatchesSearch(issue: JiraIssue, search: string): boolean {
+  const normalizedSearch = search.trim().toLowerCase();
+  if (!normalizedSearch) {
+    return true;
+  }
+  const keyMatch =
+    issue.key.toLowerCase() === normalizedSearch ||
+    issue.key.toLowerCase().startsWith(normalizedSearch);
+  const summaryMatch = issue.summary.toLowerCase().includes(normalizedSearch);
+  return keyMatch || summaryMatch;
+}
+
+export function buildAssigneeOpenJql(options?: {
+  filters?: JiraListFilters;
+  search?: string;
+  sort?: { field: JiraSortField; direction: JiraSortDirection };
+}): string {
+  const clauses = ["assignee = currentUser()", "statusCategory != Done"];
+
+  if (options?.filters?.project) {
+    const project = sanitizeJqlLiteral(options.filters.project);
+    if (project) {
+      clauses.push(`project = "${project}"`);
+    }
+  }
+
+  if (options?.filters?.priority) {
+    const priority = sanitizeJqlLiteral(options.filters.priority);
+    if (priority) {
+      clauses.push(`priority = "${priority}"`);
+    }
+  }
+
+  if (options?.filters?.status) {
+    const status = sanitizeJqlLiteral(options.filters.status);
+    if (status) {
+      clauses.push(`status = "${status}"`);
+    }
+  }
+
+  if (options?.search) {
+    const search = sanitizeJqlSearchTerm(options.search);
+    if (search) {
+      const keyCandidate = search.toUpperCase();
+      clauses.push(
+        `(summary ~ "${search}*" OR key = "${keyCandidate}" OR key = "${keyCandidate}*")`,
+      );
+    }
+  }
+
+  let jql = clauses.join(" AND ");
+
+  if (options?.sort) {
+    const fieldMap: Record<JiraSortField, string> = {
+      project: "project",
+      priority: "priority",
+      status: "status",
+    };
+    const direction = options.sort.direction === "desc" ? "DESC" : "ASC";
+    jql += ` ORDER BY ${fieldMap[options.sort.field]} ${direction}`;
+  }
+
+  return jql;
 }
 
 export function mapJiraSearchResponse(
@@ -38,10 +160,33 @@ export function mapJiraSearchResponse(
   return (data.issues ?? []).map((issue) => ({
     key: issue.key,
     summary: issue.fields.summary ?? "",
+    project:
+      issue.fields.project?.key ??
+      issue.fields.project?.name ??
+      issue.key.split("-")[0] ??
+      "Unknown",
     status: issue.fields.status?.name ?? "Unknown",
     priority: issue.fields.priority?.name ?? "None",
     url: `${baseUrl}/browse/${issue.key}`,
   }));
+}
+
+export function deriveFilterOptions(issues: JiraIssue[]): JiraFilterOptions {
+  const projects = new Set<string>();
+  const priorities = new Set<string>();
+  const statuses = new Set<string>();
+
+  for (const issue of issues) {
+    projects.add(issue.project);
+    priorities.add(issue.priority);
+    statuses.add(issue.status);
+  }
+
+  return {
+    projects: [...projects].sort((a, b) => a.localeCompare(b)),
+    priorities: [...priorities].sort((a, b) => a.localeCompare(b)),
+    statuses: [...statuses].sort((a, b) => a.localeCompare(b)),
+  };
 }
 
 export function getJiraSiteUrl(): string | null {
@@ -61,6 +206,16 @@ const E2E_JIRA_SEARCH_FIXTURE: JiraSearchResponse = {
         summary: "Mock assigned issue",
         status: { name: "In Progress" },
         priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-50",
+      fields: {
+        summary: "[BE] Techieplus.plus Deployment Checklist",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
       },
     },
     {
@@ -69,23 +224,343 @@ const E2E_JIRA_SEARCH_FIXTURE: JiraSearchResponse = {
         summary: "Second mock issue",
         status: { name: "To Do" },
         priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "OPS-10",
+      fields: {
+        summary: "Deploy pipeline fix",
+        status: { name: "In Progress" },
+        priority: { name: "High" },
+        project: { key: "OPS", name: "Operations" },
+      },
+    },
+    {
+      key: "OPS-11",
+      fields: {
+        summary: "Rotate secrets",
+        status: { name: "To Do" },
+        priority: { name: "High" },
+        project: { key: "OPS", name: "Operations" },
+      },
+    },
+    {
+      key: "WEB-5",
+      fields: {
+        summary: "Landing page polish",
+        status: { name: "In Review" },
+        priority: { name: "Low" },
+        project: { key: "WEB", name: "Website" },
+      },
+    },
+    {
+      key: "WEB-6",
+      fields: {
+        summary: "Accessibility audit",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "WEB", name: "Website" },
+      },
+    },
+    {
+      key: "RTG-100",
+      fields: {
+        summary: "Pagination fixture alpha",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-101",
+      fields: {
+        summary: "Pagination fixture beta",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-102",
+      fields: {
+        summary: "Pagination fixture gamma",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-103",
+      fields: {
+        summary: "Pagination fixture delta",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-104",
+      fields: {
+        summary: "Pagination fixture epsilon",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-105",
+      fields: {
+        summary: "Pagination fixture zeta",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-106",
+      fields: {
+        summary: "Pagination fixture eta",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-107",
+      fields: {
+        summary: "Pagination fixture theta",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-108",
+      fields: {
+        summary: "Pagination fixture iota",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-109",
+      fields: {
+        summary: "Pagination fixture kappa",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-110",
+      fields: {
+        summary: "Pagination fixture lambda",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-111",
+      fields: {
+        summary: "Pagination fixture mu",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-112",
+      fields: {
+        summary: "Pagination fixture nu",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-113",
+      fields: {
+        summary: "Pagination fixture xi",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-114",
+      fields: {
+        summary: "Pagination fixture omicron",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-115",
+      fields: {
+        summary: "Pagination fixture pi",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-116",
+      fields: {
+        summary: "Pagination fixture rho",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-117",
+      fields: {
+        summary: "Pagination fixture sigma",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-118",
+      fields: {
+        summary: "Pagination fixture tau",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-119",
+      fields: {
+        summary: "Pagination fixture upsilon",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-120",
+      fields: {
+        summary: "Pagination fixture phi",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-121",
+      fields: {
+        summary: "Pagination fixture chi",
+        status: { name: "To Do" },
+        priority: { name: "Medium" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-122",
+      fields: {
+        summary: "Pagination fixture psi",
+        status: { name: "In Progress" },
+        priority: { name: "Low" },
+        project: { key: "RTG", name: "RTG" },
+      },
+    },
+    {
+      key: "RTG-123",
+      fields: {
+        summary: "Pagination fixture omega",
+        status: { name: "In Review" },
+        priority: { name: "High" },
+        project: { key: "RTG", name: "RTG" },
       },
     },
   ],
 };
 
 export function isE2eJiraMockRequest(headerValue: string | null): boolean {
-  // E2E sends x-playwright-jira-mock: 1; production ignores it so the header
-  // cannot bypass real Jira fetches in a deployed environment.
   return (
     process.env.NODE_ENV !== "production" && headerValue?.trim() === "1"
   );
 }
 
-export function fetchE2eJiraFixture(siteUrl: string): JiraFetchResult {
+function compareIssues(
+  a: JiraIssue,
+  b: JiraIssue,
+  field: JiraSortField,
+  direction: JiraSortDirection,
+): number {
+  const left = field === "project" ? a.project : field === "priority" ? a.priority : a.status;
+  const right = field === "project" ? b.project : field === "priority" ? b.priority : b.status;
+  const result = left.localeCompare(right, undefined, { sensitivity: "base" });
+  return direction === "desc" ? -result : result;
+}
+
+function issueMatchesFilters(
+  issue: JiraIssue,
+  filters: JiraListFilters,
+  search: string,
+): boolean {
+  if (filters.project && issue.project !== filters.project) {
+    return false;
+  }
+  if (filters.priority && issue.priority !== filters.priority) {
+    return false;
+  }
+  if (filters.status && issue.status !== filters.status) {
+    return false;
+  }
+
+  if (search && !issueMatchesSearch(issue, search)) {
+    return false;
+  }
+
+  return true;
+}
+
+function paginateIssues(
+  issues: JiraIssue[],
+  page: number,
+): { pageIssues: JiraIssue[]; isLast: boolean; nextPageToken: string | null } {
+  const start = (page - 1) * JIRA_PAGE_SIZE;
+  const pageIssues = issues.slice(start, start + JIRA_PAGE_SIZE);
+  const isLast = start + JIRA_PAGE_SIZE >= issues.length;
+  const nextPageToken = isLast ? null : `mock-page:${page + 1}`;
+
+  return { pageIssues, isLast, nextPageToken };
+}
+
+export function fetchE2eJiraFixture(
+  siteUrl: string,
+  listParams: JiraListParams,
+): JiraFetchResult {
+  const allIssues = mapJiraSearchResponse(E2E_JIRA_SEARCH_FIXTURE, siteUrl);
+  const filterOptions = deriveFilterOptions(allIssues);
+
+  const filtered = allIssues
+    .filter((issue) =>
+      issueMatchesFilters(issue, listParams.filters, listParams.search),
+    )
+    .sort((a, b) =>
+      compareIssues(a, b, listParams.sort.field, listParams.sort.direction),
+    );
+
+  const { pageIssues, isLast, nextPageToken } = paginateIssues(
+    filtered,
+    listParams.page,
+  );
+
   return {
     ok: true,
-    issues: mapJiraSearchResponse(E2E_JIRA_SEARCH_FIXTURE, siteUrl),
+    issues: pageIssues,
+    filterOptions,
+    nextPageToken,
+    isLast,
+    page: listParams.page,
   };
 }
 
@@ -97,21 +572,60 @@ type FetchAssignedOpenIssuesParams = {
   siteUrl: string;
   email: string;
   apiToken: string;
+  listParams: JiraListParams;
   fetchFn?: typeof fetch;
 };
 
-export async function fetchAssignedOpenIssues({
+async function fetchAllAssignedOpenIssues({
   siteUrl,
   email,
   apiToken,
   fetchFn = fetch,
-}: FetchAssignedOpenIssuesParams): Promise<JiraFetchResult> {
+}: Omit<FetchAssignedOpenIssuesParams, "listParams">): Promise<
+  JiraFetchResult & { ok: true }
+> {
+  const allIssuesResult = await fetchAllIssuesForJql({
+    siteUrl,
+    email,
+    apiToken,
+    jql: buildAssigneeOpenJql(),
+    fetchFn,
+  });
+
+  if (!allIssuesResult.ok) {
+    throw new Error(`metadata:${allIssuesResult.status ?? 0}`);
+  }
+
+  return {
+    ok: true,
+    issues: allIssuesResult.issues,
+    filterOptions: deriveFilterOptions(allIssuesResult.issues),
+    isLast: true,
+    page: 1,
+  };
+}
+
+async function fetchJiraSearchPage({
+  siteUrl,
+  email,
+  apiToken,
+  jql,
+  nextPageToken,
+  fetchFn = fetch,
+}: {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  jql: string;
+  nextPageToken?: string;
+  fetchFn?: typeof fetch;
+}): Promise<
+  | { ok: true; data: JiraSearchResponse }
+  | { ok: false; status?: number; error: string }
+> {
   const baseUrl = siteUrl.replace(/\/$/, "");
-  const jql = buildAssigneeOpenJql();
   const auth = Buffer.from(`${email}:${apiToken}`).toString("base64");
   const searchUrl = `${baseUrl}/rest/api/3/search/jql`;
-
-  logJiraDebug("search request", { url: searchUrl, jql });
 
   let response: Response;
   try {
@@ -124,8 +638,9 @@ export async function fetchAssignedOpenIssues({
       },
       body: JSON.stringify({
         jql,
-        fields: ["summary", "status", "priority"],
-        maxResults: 50,
+        fields: ["summary", "status", "priority", "project"],
+        maxResults: JIRA_PAGE_SIZE,
+        ...(nextPageToken ? { nextPageToken } : {}),
       }),
     });
   } catch (error) {
@@ -147,18 +662,20 @@ export async function fetchAssignedOpenIssues({
     if (response.status === 401 || response.status === 403) {
       return {
         ok: false,
+        status: response.status,
         error: "Jira rejected the credentials. Check your API token and email.",
       };
     }
     return {
       ok: false,
+      status: response.status,
       error: `Jira request failed (${response.status}). Try again later.`,
     };
   }
 
-  let data: JiraSearchResponse;
   try {
-    data = (await response.json()) as JiraSearchResponse;
+    const data = (await response.json()) as JiraSearchResponse;
+    return { ok: true, data };
   } catch (error) {
     logJiraDebug("search invalid json", {
       url: searchUrl,
@@ -167,14 +684,226 @@ export async function fetchAssignedOpenIssues({
     });
     return { ok: false, error: "Jira returned an invalid response." };
   }
+}
 
-  logJiraDebug("search success", {
-    url: searchUrl,
-    status: response.status,
-    issueCount: data.issues?.length ?? 0,
-    keys: (data.issues ?? []).map((issue) => issue.key),
-    response: data,
+async function fetchAllIssuesForJql({
+  siteUrl,
+  email,
+  apiToken,
+  jql,
+  fetchFn = fetch,
+  maxIssues = 500,
+}: {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  jql: string;
+  fetchFn?: typeof fetch;
+  maxIssues?: number;
+}): Promise<
+  | { ok: true; issues: JiraIssue[] }
+  | { ok: false; status?: number; error: string }
+> {
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  const allIssues: JiraIssue[] = [];
+  let nextPageToken: string | undefined;
+
+  do {
+    const pageResult = await fetchJiraSearchPage({
+      siteUrl,
+      email,
+      apiToken,
+      jql,
+      nextPageToken,
+      fetchFn,
+    });
+
+    if (!pageResult.ok) {
+      return pageResult;
+    }
+
+    allIssues.push(...mapJiraSearchResponse(pageResult.data, baseUrl));
+    nextPageToken = pageResult.data.nextPageToken ?? undefined;
+    if (pageResult.data.isLast || !nextPageToken) {
+      break;
+    }
+  } while (allIssues.length < maxIssues);
+
+  return { ok: true, issues: allIssues };
+}
+
+async function fetchAssignedOpenIssuesWithClientSideSearch({
+  siteUrl,
+  email,
+  apiToken,
+  listParams,
+  fetchFn = fetch,
+}: FetchAssignedOpenIssuesParams): Promise<JiraFetchResult> {
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  const jql = buildAssigneeOpenJql({
+    filters: listParams.filters,
+    sort: listParams.sort,
   });
 
-  return { ok: true, issues: mapJiraSearchResponse(data, baseUrl) };
+  logJiraDebug("client-side search request", {
+    jql,
+    search: listParams.search,
+    page: listParams.page,
+  });
+
+  const fetched = await fetchAllIssuesForJql({
+    siteUrl,
+    email,
+    apiToken,
+    jql,
+    fetchFn,
+  });
+
+  if (!fetched.ok) {
+    return { ok: false, error: fetched.error };
+  }
+
+  const filtered = fetched.issues
+    .filter((issue) => issueMatchesSearch(issue, listParams.search))
+    .sort((a, b) =>
+      compareIssues(a, b, listParams.sort.field, listParams.sort.direction),
+    );
+
+  const { pageIssues, isLast, nextPageToken } = paginateIssues(
+    filtered,
+    listParams.page,
+  );
+
+  let filterOptions: JiraFilterOptions = {
+    projects: [],
+    priorities: [],
+    statuses: [],
+  };
+
+  try {
+    const metadata = await fetchAllAssignedOpenIssues({
+      siteUrl,
+      email,
+      apiToken,
+      fetchFn,
+    });
+    filterOptions = metadata.filterOptions;
+  } catch {
+    filterOptions = deriveFilterOptions(fetched.issues);
+  }
+
+  logJiraDebug("client-side search success", {
+    issueCount: pageIssues.length,
+    keys: pageIssues.map((issue) => issue.key),
+  });
+
+  return {
+    ok: true,
+    issues: pageIssues,
+    filterOptions,
+    nextPageToken,
+    isLast,
+    page: listParams.page,
+  };
+}
+
+export async function fetchAssignedOpenIssues({
+  siteUrl,
+  email,
+  apiToken,
+  listParams,
+  fetchFn = fetch,
+}: FetchAssignedOpenIssuesParams): Promise<JiraFetchResult> {
+  if (listParams.search && needsClientSideJiraSearch(listParams.search)) {
+    return fetchAssignedOpenIssuesWithClientSideSearch({
+      siteUrl,
+      email,
+      apiToken,
+      listParams,
+      fetchFn,
+    });
+  }
+
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  const jql = buildAssigneeOpenJql({
+    filters: listParams.filters,
+    search: listParams.search,
+    sort: listParams.sort,
+  });
+
+  logJiraDebug("search request", {
+    jql,
+    page: listParams.page,
+  });
+
+  let nextPageToken: string | undefined;
+  let data: JiraSearchResponse | undefined;
+
+  for (let currentPage = 1; currentPage <= listParams.page; currentPage += 1) {
+    const pageResult = await fetchJiraSearchPage({
+      siteUrl,
+      email,
+      apiToken,
+      jql,
+      nextPageToken,
+      fetchFn,
+    });
+
+    if (!pageResult.ok) {
+      return { ok: false, error: pageResult.error };
+    }
+
+    data = pageResult.data;
+    if (currentPage === listParams.page) {
+      break;
+    }
+
+    if (pageResult.data.isLast || !pageResult.data.nextPageToken) {
+      return {
+        ok: true,
+        issues: [],
+        filterOptions: { projects: [], priorities: [], statuses: [] },
+        isLast: true,
+        page: listParams.page,
+      };
+    }
+
+    nextPageToken = pageResult.data.nextPageToken ?? undefined;
+  }
+
+  if (!data) {
+    return { ok: false, error: "Jira returned an invalid response." };
+  }
+
+  let filterOptions: JiraFilterOptions = {
+    projects: [],
+    priorities: [],
+    statuses: [],
+  };
+
+  try {
+    const metadata = await fetchAllAssignedOpenIssues({
+      siteUrl,
+      email,
+      apiToken,
+      fetchFn,
+    });
+    filterOptions = metadata.filterOptions;
+  } catch {
+    filterOptions = deriveFilterOptions(mapJiraSearchResponse(data, baseUrl));
+  }
+
+  logJiraDebug("search success", {
+    issueCount: data.issues?.length ?? 0,
+    keys: (data.issues ?? []).map((issue) => issue.key),
+  });
+
+  return {
+    ok: true,
+    issues: mapJiraSearchResponse(data, baseUrl),
+    filterOptions,
+    nextPageToken: data.nextPageToken,
+    isLast: data.isLast ?? !data.nextPageToken,
+    page: listParams.page,
+  };
 }

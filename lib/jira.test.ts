@@ -1,17 +1,90 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildAssigneeOpenJql,
+  deriveFilterOptions,
   fetchAssignedOpenIssues,
   fetchE2eJiraFixture,
   isE2eJiraMockRequest,
+  issueMatchesSearch,
   mapJiraSearchResponse,
+  needsClientSideJiraSearch,
+  sanitizeJqlLiteral,
+  sanitizeJqlSearchTerm,
 } from "@/lib/jira";
+import { parseJiraListParams } from "@/lib/jira-list-params";
+
+describe("needsClientSideJiraSearch", () => {
+  it("requires client-side matching for short terms and lucene specials", () => {
+    expect(needsClientSideJiraSearch("be")).toBe(true);
+    expect(needsClientSideJiraSearch("[BE]")).toBe(true);
+    expect(needsClientSideJiraSearch('bad" OR 1=1')).toBe(true);
+    expect(needsClientSideJiraSearch("techie")).toBe(false);
+    expect(needsClientSideJiraSearch("RTG-42")).toBe(false);
+    expect(needsClientSideJiraSearch("")).toBe(false);
+  });
+});
+
+describe("issueMatchesSearch", () => {
+  const issue = {
+    key: "RTG-50",
+    summary: "[BE] Techieplus.plus Deployment Checklist",
+    project: "RTG",
+    status: "To Do",
+    priority: "Medium",
+    url: "https://example.atlassian.net/browse/RTG-50",
+  };
+
+  it("matches summary substrings regardless of length or brackets", () => {
+    expect(issueMatchesSearch(issue, "techie")).toBe(true);
+    expect(issueMatchesSearch(issue, "be")).toBe(true);
+    expect(issueMatchesSearch(issue, "[BE]")).toBe(true);
+    expect(issueMatchesSearch(issue, "RTG-50")).toBe(true);
+    expect(issueMatchesSearch(issue, "missing")).toBe(false);
+  });
+});
 
 describe("buildAssigneeOpenJql", () => {
   it("returns the assignee-open filter", () => {
     expect(buildAssigneeOpenJql()).toBe(
       "assignee = currentUser() AND statusCategory != Done",
     );
+  });
+
+  it("appends project, priority, status, search, and sort clauses", () => {
+    expect(
+      buildAssigneeOpenJql({
+        filters: {
+          project: "RTG",
+          priority: "High",
+          status: "In Progress",
+        },
+        search: "login",
+        sort: { field: "priority", direction: "desc" },
+      }),
+    ).toBe(
+      'assignee = currentUser() AND statusCategory != Done AND project = "RTG" AND priority = "High" AND status = "In Progress" AND (summary ~ "login*" OR key = "LOGIN" OR key = "LOGIN*") ORDER BY priority DESC',
+    );
+  });
+
+  it("ignores unsafe filter values", () => {
+    expect(
+      buildAssigneeOpenJql({
+        filters: { project: 'RTG" OR 1=1' },
+        search: 'bad" OR 1=1',
+      }),
+    ).toBe("assignee = currentUser() AND statusCategory != Done");
+  });
+});
+
+describe("sanitizeJql helpers", () => {
+  it("rejects quotes, backslashes, and newlines", () => {
+    expect(sanitizeJqlLiteral('RTG"')).toBeNull();
+    expect(sanitizeJqlLiteral("RTG\\")).toBeNull();
+    expect(sanitizeJqlSearchTerm("line\nbreak")).toBeNull();
+  });
+
+  it("rejects backslashes in literals", () => {
+    expect(sanitizeJqlLiteral("RTG\\dev")).toBeNull();
   });
 });
 
@@ -28,6 +101,7 @@ describe("mapJiraSearchResponse", () => {
               summary: "Fix login bug",
               status: { name: "In Progress" },
               priority: { name: "High" },
+              project: { key: "PROJ", name: "Project" },
             },
           },
           {
@@ -45,6 +119,7 @@ describe("mapJiraSearchResponse", () => {
       {
         key: "PROJ-1",
         summary: "Fix login bug",
+        project: "PROJ",
         status: "In Progress",
         priority: "High",
         url: "https://example.atlassian.net/browse/PROJ-1",
@@ -52,6 +127,7 @@ describe("mapJiraSearchResponse", () => {
       {
         key: "PROJ-2",
         summary: "Update docs",
+        project: "PROJ",
         status: "Unknown",
         priority: "None",
         url: "https://example.atlassian.net/browse/PROJ-2",
@@ -75,6 +151,35 @@ describe("mapJiraSearchResponse", () => {
   });
 });
 
+describe("deriveFilterOptions", () => {
+  it("returns sorted distinct values", () => {
+    expect(
+      deriveFilterOptions([
+        {
+          key: "A-1",
+          summary: "A",
+          project: "WEB",
+          status: "To Do",
+          priority: "Low",
+          url: "https://example.atlassian.net/browse/A-1",
+        },
+        {
+          key: "B-1",
+          summary: "B",
+          project: "OPS",
+          status: "In Progress",
+          priority: "High",
+          url: "https://example.atlassian.net/browse/B-1",
+        },
+      ]),
+    ).toEqual({
+      projects: ["OPS", "WEB"],
+      priorities: ["High", "Low"],
+      statuses: ["In Progress", "To Do"],
+    });
+  });
+});
+
 describe("isE2eJiraMockRequest", () => {
   it("accepts the mock header outside production", () => {
     expect(isE2eJiraMockRequest("1")).toBe(true);
@@ -85,27 +190,86 @@ describe("isE2eJiraMockRequest", () => {
 
 describe("fetchE2eJiraFixture", () => {
   it("returns mapped fixture issues for the configured site URL", () => {
-    const result = fetchE2eJiraFixture("https://example.atlassian.net");
+    const result = fetchE2eJiraFixture(
+      "https://example.atlassian.net",
+      parseJiraListParams({}),
+    );
 
-    expect(result).toEqual({
-      ok: true,
-      issues: [
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
         {
           key: "RTG-42",
           summary: "Mock assigned issue",
+          project: "RTG",
           status: "In Progress",
           priority: "Medium",
           url: "https://example.atlassian.net/browse/RTG-42",
         },
-        {
-          key: "RTG-99",
-          summary: "Second mock issue",
-          status: "To Do",
-          priority: "Low",
-          url: "https://example.atlassian.net/browse/RTG-99",
-        },
-      ],
-    });
+      ]),
+    );
+    expect(result.filterOptions.projects).toContain("RTG");
+    expect(result.filterOptions.projects).toContain("OPS");
+  });
+
+  it("filters, sorts, and paginates fixture issues", () => {
+    const filtered = fetchE2eJiraFixture(
+      "https://example.atlassian.net",
+      parseJiraListParams({
+        jiraProject: "RTG",
+        jiraSearch: "pagination",
+        jiraSort: "priority",
+        jiraOrder: "desc",
+      }),
+    );
+
+    expect(filtered.ok).toBe(true);
+    if (!filtered.ok) {
+      return;
+    }
+
+    expect(filtered.issues.length).toBeGreaterThan(0);
+    expect(filtered.issues.every((issue) => issue.project === "RTG")).toBe(true);
+    expect(filtered.issues.every((issue) => issue.summary.includes("Pagination"))).toBe(
+      true,
+    );
+
+    const pageTwo = fetchE2eJiraFixture(
+      "https://example.atlassian.net",
+      parseJiraListParams({ jiraPage: "2" }),
+    );
+
+    expect(pageTwo.ok).toBe(true);
+    if (!pageTwo.ok) {
+      return;
+    }
+
+    expect(pageTwo.page).toBe(2);
+    expect(pageTwo.issues[0]?.key).not.toBe(filtered.issues[0]?.key);
+  });
+
+  it("finds bracket-prefixed summaries for short and literal searches", () => {
+    const byBe = fetchE2eJiraFixture(
+      "https://example.atlassian.net",
+      parseJiraListParams({ jiraSearch: "be" }),
+    );
+    const byBracket = fetchE2eJiraFixture(
+      "https://example.atlassian.net",
+      parseJiraListParams({ jiraSearch: "[BE]" }),
+    );
+
+    expect(byBe.ok).toBe(true);
+    expect(byBracket.ok).toBe(true);
+    if (!byBe.ok || !byBracket.ok) {
+      return;
+    }
+
+    expect(byBe.issues.some((issue) => issue.key === "RTG-50")).toBe(true);
+    expect(byBracket.issues.some((issue) => issue.key === "RTG-50")).toBe(true);
   });
 });
 
@@ -117,9 +281,15 @@ describe("fetchAssignedOpenIssues", () => {
         issues: [
           {
             key: "ABC-1",
-            fields: { summary: "Test", status: { name: "Open" }, priority: { name: "High" } },
+            fields: {
+              summary: "Test",
+              status: { name: "Open" },
+              priority: { name: "High" },
+              project: { key: "ABC" },
+            },
           },
         ],
+        isLast: true,
       }),
     });
 
@@ -127,6 +297,7 @@ describe("fetchAssignedOpenIssues", () => {
       siteUrl: "https://example.atlassian.net",
       email: "user@example.com",
       apiToken: "secret",
+      listParams: parseJiraListParams({}),
       fetchFn,
     });
 
@@ -136,11 +307,20 @@ describe("fetchAssignedOpenIssues", () => {
         {
           key: "ABC-1",
           summary: "Test",
+          project: "ABC",
           status: "Open",
           priority: "High",
           url: "https://example.atlassian.net/browse/ABC-1",
         },
       ],
+      filterOptions: {
+        projects: ["ABC"],
+        priorities: ["High"],
+        statuses: ["Open"],
+      },
+      nextPageToken: undefined,
+      isLast: true,
+      page: 1,
     });
 
     expect(fetchFn).toHaveBeenCalledWith(
@@ -150,6 +330,62 @@ describe("fetchAssignedOpenIssues", () => {
         body: expect.stringContaining(buildAssigneeOpenJql()),
       }),
     );
+  });
+
+  it("uses client-side search for short queries", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        issues: [
+          {
+            key: "RTG-50",
+            fields: {
+              summary: "[BE] Techieplus.plus Deployment Checklist",
+              status: { name: "To Do" },
+              priority: { name: "Medium" },
+              project: { key: "RTG" },
+            },
+          },
+          {
+            key: "RTG-99",
+            fields: {
+              summary: "Second mock issue",
+              status: { name: "To Do" },
+              priority: { name: "Low" },
+              project: { key: "RTG" },
+            },
+          },
+        ],
+        isLast: true,
+      }),
+    });
+
+    const result = await fetchAssignedOpenIssues({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "secret",
+      listParams: parseJiraListParams({ jiraSearch: "be" }),
+      fetchFn,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+
+    expect(result.issues).toEqual([
+      {
+        key: "RTG-50",
+        summary: "[BE] Techieplus.plus Deployment Checklist",
+        project: "RTG",
+        status: "To Do",
+        priority: "Medium",
+        url: "https://example.atlassian.net/browse/RTG-50",
+      },
+    ]);
+
+    const firstBody = JSON.parse(String(fetchFn.mock.calls[0]?.[1]?.body));
+    expect(firstBody.jql).not.toContain("summary ~");
   });
 
   it("returns auth error without leaking token", async () => {
@@ -163,6 +399,7 @@ describe("fetchAssignedOpenIssues", () => {
       siteUrl: "https://example.atlassian.net",
       email: "user@example.com",
       apiToken: "bad-secret",
+      listParams: parseJiraListParams({}),
       fetchFn,
     });
 

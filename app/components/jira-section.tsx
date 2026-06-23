@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { JiraIssueRow } from "@/app/components/jira-issue-row";
+import { JiraListToolbar } from "@/app/components/jira-list-toolbar";
 import {
   E2E_JIRA_MOCK_HEADER,
   fetchAssignedOpenIssues,
@@ -9,14 +10,25 @@ import {
   isE2eJiraMockRequest,
 } from "@/lib/jira";
 import { getCredential } from "@/lib/integration-credentials";
+import {
+  hasActiveJiraListFilters,
+  parseJiraListParams,
+} from "@/lib/jira-list-params";
 
 type JiraSectionProps = {
   userId: string;
   userEmail: string;
+  searchParams: Record<string, string | string[] | undefined>;
 };
 
-export async function JiraSection({ userId, userEmail }: JiraSectionProps) {
+export async function JiraSection({
+  userId,
+  userEmail,
+  searchParams,
+}: JiraSectionProps) {
+  const listParams = parseJiraListParams(searchParams);
   let body: React.ReactNode;
+  let toolbar: React.ReactNode = null;
 
   try {
     const apiToken = await getCredential(userId, "jira");
@@ -46,11 +58,12 @@ export async function JiraSection({ userId, userEmail }: JiraSectionProps) {
       const result = isE2eJiraMockRequest(
         requestHeaders.get(E2E_JIRA_MOCK_HEADER),
       )
-        ? fetchE2eJiraFixture(siteUrl)
+        ? fetchE2eJiraFixture(siteUrl, listParams)
         : await fetchAssignedOpenIssues({
             siteUrl,
             email: userEmail,
             apiToken,
+            listParams,
           });
 
       if (!result.ok) {
@@ -59,20 +72,40 @@ export async function JiraSection({ userId, userEmail }: JiraSectionProps) {
             {result.error}
           </p>
         );
-      } else if (result.issues.length === 0) {
-        body = (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            No open issues assigned to you in Jira.
-          </p>
-        );
       } else {
-        body = (
-          <ul>
-            {result.issues.map((issue) => (
-              <JiraIssueRow key={issue.key} issue={issue} />
-            ))}
-          </ul>
-        );
+        const showToolbar =
+          result.issues.length > 0 ||
+          hasActiveJiraListFilters(listParams) ||
+          result.filterOptions.projects.length > 0;
+
+        if (showToolbar) {
+          toolbar = (
+            <JiraListToolbar
+              listParams={listParams}
+              filterOptions={result.filterOptions}
+              page={result.page}
+              hasNextPage={!result.isLast}
+            />
+          );
+        }
+
+        if (result.issues.length === 0) {
+          body = (
+            <p className="px-4 py-6 text-sm text-muted-foreground">
+              {hasActiveJiraListFilters(listParams)
+                ? "No open issues match your search or filters."
+                : "No open issues assigned to you in Jira."}
+            </p>
+          );
+        } else {
+          body = (
+            <ul>
+              {result.issues.map((issue) => (
+                <JiraIssueRow key={issue.key} issue={issue} />
+              ))}
+            </ul>
+          );
+        }
       }
     }
   } catch {
@@ -92,6 +125,7 @@ export async function JiraSection({ userId, userEmail }: JiraSectionProps) {
         Jira
       </h2>
       <div className="mt-4 overflow-hidden rounded-[var(--radius)] border border-border bg-card">
+        {toolbar}
         {body}
       </div>
     </section>

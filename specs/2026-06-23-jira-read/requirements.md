@@ -10,7 +10,7 @@ See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [r
 
 Phase 4 connects the dashboard to **Jira Cloud** so engineers see their assigned open issues without leaving Task Board. Each user stores a **Jira API token** on a minimal integrations settings page (reachable from a **profile dropdown** in the top nav). The Jira site URL is a **deployment-wide env var** (`JIRA_SITE_URL`); the user's Jira account email is assumed to match their Task Board login email for Basic auth (`email:api_token`).
 
-On dashboard load, the app fetches issues with JQL `assignee = currentUser() AND statusCategory != Done`, renders them in a dedicated **Jira** section below the existing **Inbox** (manual todos unchanged). Rows are read-only: show key, summary, project, status, and priority, with a link that opens the issue in Jira.
+On dashboard load, the app fetches issues with JQL `assignee = currentUser() AND statusCategory != Done`, renders them in a dedicated **Jira** section below the existing **Inbox** (manual todos unchanged). Rows are read-only: show key, summary, status, and priority, with a link that opens the issue in Jira. Project is available via the list toolbar filter, not on each row.
 
 The Jira section includes **list controls**: pagination, filters and sort order (project, priority, status/column), and a search field (issue key or summary/title). Controls apply **server-side** via JQL and the Jira search API so large backlogs stay usable. The focus section stays a placeholder until Phase 5.
 
@@ -33,7 +33,7 @@ This satisfies the roadmap done-when: **user stores Jira token; fetch assigned/o
 - **Settings UI** — `/settings/integrations`: form to save/update Jira API token (masked display when set); validation errors inline; no site URL field (env-only).
 - **Profile dropdown** — Top nav: user label opens dropdown with link to **Integrations** (`/settings/integrations`); sign-out remains accessible.
 - **Jira section on dashboard** — Below Inbox on `/`: section heading "Jira"; list of issue rows or empty/connect states.
-- **Jira issue row** — Read-only: Jira source badge (blue accent per style guide), issue key, summary, project, status, priority; title/key links to issue in Jira (`target="_blank"`, `rel="noopener noreferrer"`).
+- **Jira issue row** — Read-only: Jira source badge (blue accent per style guide), issue key, summary, status, priority; title/key links to issue in Jira (`target="_blank"`, `rel="noopener noreferrer"`). Project is not shown on the row (filter/sort via toolbar).
 - **Empty / error states** — No token: muted copy + link to integrations settings. Token set but zero issues: empty list copy. Jira API failure: section-level error message (destructive text); manual todos and Inbox unaffected.
 - **Per-user isolation** — Credentials and fetches scoped to session user only.
 - **Fetch timing** — Server-side fetch on dashboard page load only (no manual refresh button; deferred to Phase 7).
@@ -76,7 +76,7 @@ This satisfies the roadmap done-when: **user stores Jira token; fetch assigned/o
 | Jira account email | **Same as Task Board login email** | User choice; used for Basic auth with API token |
 | JQL | **`assignee = currentUser() AND statusCategory != Done`** | User choice; roadmap "assigned/open tickets" |
 | Dashboard layout | **Separate "Jira" section below Inbox** | User choice; manual todos stay in Inbox only |
-| Jira row UX | **Read-only** — key, summary, project, status, priority + link to Jira | User choice; project shown for filter context |
+| Jira row UX | **Read-only** — key, summary, status, priority + link to Jira | Project filter/sort in toolbar; not duplicated on each row |
 | List controls | **Pagination + filter/sort + search in Jira section** | User choice; server-side JQL; URL params for state |
 | Page size | **25 issues per page** | Balances API payload and scannability |
 | Search scope | **Issue key or summary only** (not description/comments) | Matches "name/title or key"; keeps JQL simple |
@@ -105,7 +105,7 @@ This satisfies the roadmap done-when: **user stores Jira token; fetch assigned/o
 - Unauthenticated `/settings/integrations` redirects to login.
 - User with no token: dashboard Jira section shows connect/settings prompt.
 - User saves token on integrations page (mock or test DB only — no live Jira).
-- Dashboard with token + mocked Jira search: Jira section lists mocked issues with key, summary, project, status, priority; link `href` points at `JIRA_SITE_URL`/browse/{key}.
+- Dashboard with token + mocked Jira search: Jira section lists mocked issues with key, summary, status, priority; link `href` points at `JIRA_SITE_URL`/browse/{key}.
 - Jira toolbar visible when list has issues: search field, filter controls, sort control, pagination.
 - Search narrows mocked list (e.g. query by key prefix or summary substring).
 - Filter by status or priority reduces mocked list to matching rows.

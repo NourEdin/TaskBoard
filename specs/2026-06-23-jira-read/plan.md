@@ -89,7 +89,7 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 10. Jira issue row component
 
-- [ ] Add `app/components/jira-issue-row.tsx`: Jira badge (blue accent per style guide), key, summary, project, status, priority metadata (`text-sm text-muted-foreground`).
+- [ ] Add `app/components/jira-issue-row.tsx`: Jira badge (blue accent per style guide), key, summary, status, priority metadata (`text-sm text-muted-foreground`).
 - [ ] Key and/or summary link to issue URL in new tab.
 - [ ] Row styling consistent with todo rows (`border-b border-border`, hover `bg-muted/50`); responsive wrap on narrow viewports.
 
