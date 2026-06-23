@@ -1,5 +1,6 @@
 ---
 name: phase-spec-publisher
+model: gpt-5.5[context=272k,reasoning=low,fast=false]
 description: Publishes roadmap phase spec work — commits spec docs on the phase-N-*-spec branch, pushes, merges to master, and creates the phase-N implementation branch. Use proactively when Phase spec files are complete and ready to hand off to implementation.
 ---
 
