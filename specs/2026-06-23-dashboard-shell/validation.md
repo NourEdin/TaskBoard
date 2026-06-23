@@ -60,6 +60,19 @@ docker compose exec app npm run test:e2e
 
 ---
 
+## Security checks
+
+Phase-specific gate for **phase-security-check**; baseline in [security-baseline.md](../security-baseline.md).
+
+| # | Check | How to verify | Pass criteria |
+|---|--------|---------------|---------------|
+| S1 | No new public routes | Review `middleware.ts` and new pages | Only `/login` and `/register` public; `/` still protected |
+| S2 | Display name / email XSS | Set display name with HTML in register; view nav | Escaped text in nav; no script execution |
+| S3 | Logout still clears session | Click sign-out in new nav | Session cleared; `/` redirects to login |
+| S4 | No todo auth regression | Cross-user and unauthenticated checks from Phase 2 | Phase 2 security checks S1–S5 still pass |
+
+---
+
 ## Merge criteria
 
 - All **twenty-three** checks above pass.

@@ -110,6 +110,16 @@ Optional in Phase 2: edit-title E2E if inline edit is implemented; title validat
 
 ---
 
+## Security considerations
+
+- **Trust boundary** — Todo CRUD server actions; all data scoped to session user.
+- **Sensitive data** — Todo titles (user-generated content); no integration tokens in this phase.
+- **Attack surface** — Create/update/delete server actions; primary risks: IDOR via todo id, missing `userId` filter, XSS in title display, unvalidated input length.
+
+Validation: [validation.md § Security checks](validation.md#security-checks) · Baseline: [security-baseline.md](../security-baseline.md)
+
+---
+
 ## References
 
 - [Roadmap Phase 2](../roadmap.md) — Done when: CRUD manual todos; appear on dashboard

@@ -64,6 +64,16 @@ This satisfies the roadmap done-when: **register/login/logout; password hashing;
 
 ---
 
+## Security considerations
+
+- **Trust boundary** — Session cookie and password handling; `/` protected by middleware.
+- **Sensitive data** — `password_hash` (bcrypt); session payload (user id only in iron-session).
+- **Attack surface** — `/register`, `/login`, logout server actions; primary risks: weak session secret, plaintext passwords, session fixation, auth bypass on `/`.
+
+Validation: [validation.md § Security checks](validation.md#security-checks) · Baseline: [security-baseline.md](../security-baseline.md)
+
+---
+
 ## References
 
 - [Roadmap Phase 1](../roadmap.md) — Done when: register/login/logout; password hashing; session cookie

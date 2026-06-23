@@ -29,6 +29,18 @@ Spec: [requirements.md](requirements.md) · Plan: [plan.md](plan.md)
 
 ---
 
+## Security checks
+
+Phase-specific gate for **phase-security-check**; baseline in [security-baseline.md](../security-baseline.md).
+
+| # | Check | How to verify | Pass criteria |
+|---|--------|---------------|---------------|
+| S1 | Secrets hygiene | `git log -p` on branch; inspect `.env.example`, `docker-compose.yml` | No real secrets committed; placeholders only in `.env.example` |
+| S2 | No client secret leakage | Grep `app/` for `process.env` (excluding `NEXT_PUBLIC_`) in client components | No DB URLs or session secrets referenced in `"use client"` files |
+| S3 | Docker defaults | Read `docker-compose.yml` env for `app` | No hardcoded production credentials; secrets documented as env-only |
+
+---
+
 ## Merge criteria
 
 - All eight checks above pass.

@@ -50,6 +50,21 @@ docker compose exec app npx prisma migrate deploy
 
 ---
 
+## Security checks
+
+Phase-specific gate for **phase-security-check**; baseline in [security-baseline.md](../security-baseline.md).
+
+| # | Check | How to verify | Pass criteria |
+|---|--------|---------------|---------------|
+| S1 | HttpOnly session cookie | Browser devtools → Application → Cookies after login | Session cookie has **HttpOnly**; not accessible via `document.cookie` |
+| S2 | Password hashing | DB query on `users.password_hash` (validation check #8) | bcrypt hash; never equals plaintext |
+| S3 | No password in logs | Register/login with test password; read `docker compose logs app` | No plaintext password or hash in log output |
+| S4 | Session secret required | Unset `SESSION_SECRET`; restart app; attempt login | App fails fast or rejects sessions — no hardcoded default secret in source |
+| S5 | Auth fail closed | Wrong password; unauthenticated `/` | No session issued; redirect to `/login`; no user context leaked |
+| S6 | Registration validation | Submit short password or invalid email | Server rejects; no user row with weak/invalid data |
+
+---
+
 ## Merge criteria
 
 - All thirteen checks above pass.

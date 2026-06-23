@@ -69,6 +69,20 @@ docker compose exec app npm run test:e2e
 
 ---
 
+## Security checks
+
+Phase-specific gate for **phase-security-check**; baseline in [security-baseline.md](../security-baseline.md).
+
+| # | Check | How to verify | Pass criteria |
+|---|--------|---------------|---------------|
+| S1 | User-scoped queries | Read `lib/todos.ts` and server actions | Every read/write includes `userId` from session — no global `findMany` without filter |
+| S2 | IDOR resistance | Validation check #12 — mutate another user's todo id | Mutation fails; victim row unchanged |
+| S3 | Title validation | Submit empty, whitespace-only, and very long title (>500 chars if limited) | Server rejects or truncates safely; no DB error exposed to client |
+| S4 | XSS in todo display | Create todo with `<script>alert(1)</script>` in title | Rendered as text, not executed (React escaping) |
+| S5 | Unauthenticated mutations | Log out; POST to todo server action via curl/devtools | Rejected or redirect; no row created |
+
+---
+
 ## Merge criteria
 
 - All **thirty** checks above pass.

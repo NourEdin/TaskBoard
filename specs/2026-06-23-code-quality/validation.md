@@ -34,6 +34,19 @@ Spec: [requirements.md](requirements.md) · Plan: [plan.md](plan.md)
 
 ---
 
+## Security checks
+
+Phase-specific gate for **phase-security-check**; baseline in [security-baseline.md](../security-baseline.md).
+
+| # | Check | How to verify | Pass criteria |
+|---|--------|---------------|---------------|
+| S1 | Secret scan in CI | Inspect GitHub Actions gitleaks job | Fails on detected secrets; passes on clean branch |
+| S2 | Dependency audit gate | CI `npm audit` job | High/critical vulnerabilities fail build or have documented exception |
+| S3 | Pre-commit scope | Read `.husky/pre-commit` and `lint-staged` config | Hooks run lint/format on staged files only; no credential echo |
+| S4 | CI does not inject secrets | Review workflow env for PR builds | No production secrets in workflow YAML; uses repo secrets for deploy-only if any |
+
+---
+
 ## Merge criteria
 
 - All applicable checks above pass (E2E in CI may be waived once with a tracked follow-up).

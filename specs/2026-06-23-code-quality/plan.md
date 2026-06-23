@@ -64,5 +64,6 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 ## 5. Verification
 
 - Walk through every check in [validation.md](validation.md).
+- Run **phase-security-check** subagent; resolve Critical and Warning findings.
 - Open a test PR (or dry-run workflow) and confirm all CI jobs pass.
 - Confirm a deliberate lint/format violation is caught locally (pre-commit) and in CI.

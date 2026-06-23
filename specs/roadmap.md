@@ -10,7 +10,7 @@ Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.m
 
 ## Phases
 
-**Progress:** Mark a phase `- [x]` when its "Done when" criteria are met, validation for that phase passes (manual checks **and** automated tests where required), and `docker compose up` still works. On resume, start at the **first unchecked** phase — read its spec under `specs/` (if present) before implementing or speccing.
+**Progress:** Mark a phase `- [x]` when its "Done when" criteria are met, validation for that phase passes (manual checks **and** automated tests where required), **phase-security-check** passes, and `docker compose up` still works. On resume, start at the **first unchecked** phase — read its spec under `specs/` (if present) before implementing or speccing.
 
 | Status | Phase | Goal | Done when |
 |--------|-------|------|-----------|

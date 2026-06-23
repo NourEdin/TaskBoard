@@ -48,6 +48,16 @@ Populate only from **user answers** in the clarify step — not agent assumption
 
 ---
 
+## Security considerations
+
+Phase-specific security scope — controls introduced here, not the full OWASP Top 10:2025 baseline ([security-baseline.md](../security-baseline.md)).
+
+- **[Trust boundary]** — [what is protected and how]
+- **[Sensitive data]** — [what is stored/transmitted; encryption or hashing]
+- **[Attack surface]** — [new routes, actions, or integrations; primary risks]
+
+---
+
 ## References
 
 - [Roadmap Phase N](../roadmap.md) — Done when: [quote or paraphrase]
@@ -87,6 +97,7 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 ## N. Smoke verification
 
 - [ ] Walk through every check in [validation.md](validation.md) manually.
+- [ ] Run **phase-security-check** subagent; resolve Critical and Warning findings.
 - [ ] Fix any failures before marking Phase N complete.
 ```
 
@@ -128,6 +139,17 @@ Spec: [requirements.md](requirements.md) · Plan: [plan.md](plan.md)
 
 ---
 
+## Security checks
+
+Phase-specific security merge gate. The **phase-security-check** subagent runs these plus [security-baseline.md](../security-baseline.md) (OWASP Top 10:2025 + B1–B8).
+
+| # | Check | How to verify | Pass criteria |
+|---|--------|---------------|---------------|
+| S1 | [Short name] | [Inspect code, curl, DB query, or grep] | [Observable pass condition] |
+| S2 | [Short name] | [Command or manual step] | [Observable pass condition] |
+
+---
+
 ## Merge criteria
 
 - All checks above pass.
@@ -147,6 +169,7 @@ Guidelines:
 - Every check must be runnable — prefer `curl`, `docker compose`, browser steps, or `git` checks.
 - Include at least one check that maps directly to the roadmap "Done when" row.
 - Reference the exact **implementation** branch name (`phase-N-short-name`). Spec work uses `phase-N-short-name-spec`.
+- **Security checks** section is required — derive from user answers in clarify step and [security-baseline.md](../security-baseline.md); at least two phase-specific rows when the phase adds routes, data, or integrations.
 - For Docker phases: include compose health and HTTP smoke checks when applicable.
 
 ---

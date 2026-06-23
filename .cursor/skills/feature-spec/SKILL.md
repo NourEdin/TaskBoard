@@ -46,6 +46,7 @@ Read before any other action:
 - [specs/mission.md](../../specs/mission.md) — principles, non-goals, success criteria
 - [specs/tech-stack.md](../../specs/tech-stack.md) — stack choices and constraints
 - [specs/style-guide.md](../../specs/style-guide.md) — RTG branding, typography, color tokens
+- [specs/security-baseline.md](../../specs/security-baseline.md) — OWASP Top 10:2025 baseline and per-phase security gate
 - Existing `specs/*/requirements.md` files — which phases are already specced
 
 ### Step 2: Detect next phase
@@ -82,6 +83,7 @@ Apply the project's clarify-before-implement rule. Ask only questions that block
 - **Scope** — anything ambiguous vs roadmap "Done when"; what to defer explicitly
 - **Decisions** — auth model, data model, API shape, UX, library choices where tech-stack allows multiple valid options
 - **Constraints** — backwards compatibility, security, performance, error handling
+- **Security** — phase-specific threats and controls (see [security-baseline.md](../../specs/security-baseline.md)); which OWASP Top 10:2025 categories and trust boundaries this phase touches
 - **Success criteria** — how to verify merge readiness beyond roadmap defaults
 
 Frame each question with options where helpful (mark your recommendation, but **wait for the answer**). If the user defers a decision, record it as **TBD** in `requirements.md` — do not substitute your preference.
@@ -106,7 +108,7 @@ Create `specs/YYYY-MM-DD-short-name/` with:
 |------|---------|
 | `requirements.md` | Scope, in/out of scope, decisions, context |
 | `plan.md` | Numbered task groups with per-task `- [ ]` checkboxes for agent-trackable implementation |
-| `validation.md` | Merge gate — how to know implementation succeeded |
+| `validation.md` | Merge gate — functional checks **and** a **Security checks** section (phase-specific; baseline in [security-baseline.md](../../specs/security-baseline.md)) |
 
 Use templates and style from [reference.md](reference.md). Match the tone and structure of [specs/2026-06-22-auth/](../../specs/2026-06-22-auth/) unless the user requests otherwise.
 
@@ -121,6 +123,12 @@ Cross-link: each file references the other two; all three link to `../mission.md
 
 `validation.md` must include the **implementation** branch name (`phase-N-short-name`, no `-spec`) and a checklist table with pass criteria concrete enough to run manually.
 
+**Security (required in every phase spec):**
+
+1. In `requirements.md`, add a **Security considerations** section listing trust boundaries, sensitive data, and controls introduced in this phase.
+2. In `validation.md`, add a **Security checks** table — phase-specific rows the **phase-security-check** subagent runs after implementation. Start from [security-baseline.md](../../specs/security-baseline.md); add rows only for new attack surface (auth, CRUD, integrations, OAuth, etc.).
+3. In `plan.md`, the final smoke group must include: `- [ ] Run **phase-security-check** subagent; resolve Critical/Warning findings before merge.`
+
 ### Step 6: Summarize
 
 Report:
@@ -129,6 +137,7 @@ Report:
 - Path to the new spec directory
 - Open decisions captured in `requirements.md`
 - Reminder that specs are uncommitted unless the user asks to commit
+- Reminder: after implementation, run the **phase-security-check** subagent before merge
 
 Do **not** commit unless the user explicitly asks.
 

@@ -86,6 +86,7 @@ flowchart LR
 - Encrypt integration tokens at rest.
 - Secrets via env vars / Docker secrets — never committed.
 - Per-user data isolation on every query.
+- After each phase implementation, run the **phase-security-check** subagent before merge ([security-baseline.md](security-baseline.md)).
 
 ---
 
