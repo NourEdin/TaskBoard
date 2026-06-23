@@ -10,44 +10,44 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 1. Logo asset
 
-- [ ] Add RTG logo image to `public/` (e.g. `public/rtg-logo.png`) from corporate site or brand kit per [style-guide.md](../style-guide.md#logo-and-naming).
-- [ ] Use `next/image` (or equivalent) in nav with correct alt text; preserve aspect ratio — no stretch or recolor.
+- [x] Add RTG logo image to `public/` (e.g. `public/rtg-logo.png`) from corporate site or brand kit per [style-guide.md](../style-guide.md#logo-and-naming).
+- [x] Use `next/image` (or equivalent) in nav with correct alt text; preserve aspect ratio — no stretch or recolor.
 
 ---
 
 ## 2. Dashboard layout component
 
-- [ ] Add `app/components/dashboard-shell.tsx` (or `app/components/dashboard/layout.tsx`) — server component wrapping authenticated home content.
-- [ ] Shell structure: top nav → `<main>` with `max-w-7xl mx-auto px-4 sm:px-6` → focus section slot → inbox section slot.
-- [ ] Accept `user` (display label) and `children` or named slots for focus + inbox regions.
-- [ ] Ensure vertical gap between sections matches style guide spacing (clear hierarchy, no heavy shadows).
+- [x] Add `app/components/dashboard-shell.tsx` (or `app/components/dashboard/layout.tsx`) — server component wrapping authenticated home content.
+- [x] Shell structure: top nav → `<main>` with `max-w-7xl mx-auto px-4 sm:px-6` → focus section slot → inbox section slot.
+- [x] Accept `user` (display label) and `children` or named slots for focus + inbox regions.
+- [x] Ensure vertical gap between sections matches style guide spacing (clear hierarchy, no heavy shadows).
 
 ---
 
 ## 3. Top navigation
 
-- [ ] Nav bar: `bg-background/80 backdrop-blur border-b border-border`; sticky or static top — pick one and stay consistent.
-- [ ] Left: logo + "Task Board" wordmark (`font-display`, compact on mobile if needed).
-- [ ] Right: signed-in label (`text-sm text-muted-foreground`) + sign-out button (secondary/ghost, `min-h-11` touch target).
-- [ ] Nav responsive at 375px and 320px: no horizontal overflow; wordmark may truncate or stack on very narrow widths.
+- [x] Nav bar: `bg-background/80 backdrop-blur border-b border-border`; sticky or static top — pick one and stay consistent.
+- [x] Left: logo + "Task Board" wordmark (`font-display`, compact on mobile if needed).
+- [x] Right: signed-in label (`text-sm text-muted-foreground`) + sign-out button (secondary/ghost, `min-h-11` touch target).
+- [x] Nav responsive at 375px and 320px: no horizontal overflow; wordmark may truncate or stack on very narrow widths.
 
 ---
 
 ## 4. Focus section
 
-- [ ] Add `app/components/focus-section.tsx` (or inline in shell) — section heading "Focus" with `font-display`.
-- [ ] Panel: `bg-card border border-border rounded-2xl` (or `rounded-[var(--radius)]` if preferred for consistency).
-- [ ] Empty state: centered `text-muted-foreground` copy — e.g. "Focus items will appear here" (no skeleton rows, no fake tasks).
-- [ ] Section visible for all authenticated users (empty until Phase 5).
+- [x] Add `app/components/focus-section.tsx` (or inline in shell) — section heading "Focus" with `font-display`.
+- [x] Panel: `bg-card border border-border rounded-2xl` (or `rounded-[var(--radius)]` if preferred for consistency).
+- [x] Empty state: centered `text-muted-foreground` copy — e.g. "Focus items will appear here" (no skeleton rows, no fake tasks).
+- [x] Section visible for all authenticated users (empty until Phase 5).
 
 ---
 
 ## 5. Unified inbox section
 
-- [ ] Add inbox section wrapper with heading "Inbox" (or equivalent) above existing todo list.
-- [ ] Refactor `app/page.tsx` to use dashboard shell; pass todos into existing `TodoList` inside inbox section.
-- [ ] Remove duplicate page-level header (title/sign-out) now handled by nav; keep "Task Board" only in nav wordmark.
-- [ ] Preserve Phase 2 todo empty state, CRUD forms, row styling, and Manual badge — behavior unchanged.
+- [x] Add inbox section wrapper with heading "Inbox" (or equivalent) above existing todo list.
+- [x] Refactor `app/page.tsx` to use dashboard shell; pass todos into existing `TodoList` inside inbox section.
+- [x] Remove duplicate page-level header (title/sign-out) now handled by nav; keep "Task Board" only in nav wordmark.
+- [x] Preserve Phase 2 todo empty state, CRUD forms, row styling, and Manual badge — behavior unchanged.
 
 ---
 
@@ -60,19 +60,19 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 7. Playwright E2E
 
-- [ ] Add or extend E2E spec (e.g. `tests/e2e/dashboard-shell.spec.ts`) for logged-in `/`:
-- [ ] Assert top nav visible with logo/wordmark (role or alt-based selector).
-- [ ] Assert focus section heading and placeholder copy visible.
-- [ ] Assert inbox section and todo UI present (empty state or list).
-- [ ] Keep existing Phase 2 E2E tests passing (`manual-todos.spec.ts`).
-- [ ] Run `docker compose exec app npm run test:e2e` — exit 0.
+- [x] Add or extend E2E spec (e.g. `tests/e2e/dashboard-shell.spec.ts`) for logged-in `/`:
+- [x] Assert top nav visible with logo/wordmark (role or alt-based selector).
+- [x] Assert focus section heading and placeholder copy visible.
+- [x] Assert inbox section and todo UI present (empty state or list).
+- [x] Keep existing Phase 2 E2E tests passing (`manual-todos.spec.ts`).
+- [x] Run `docker compose exec app npm run test:e2e` — exit 0.
 
 ---
 
 ## 8. Docs & smoke
 
-- [ ] Update root [README.md](../../README.md) if needed: Phase 3 dashboard shell note, pointer to this spec directory.
-- [ ] Run `docker compose exec app npm test` — Phase 2 unit tests still pass.
+- [x] Update root [README.md](../../README.md) if needed: Phase 3 dashboard shell note, pointer to this spec directory.
+- [x] Run `docker compose exec app npm test` — Phase 2 unit tests still pass.
 
 ---
 

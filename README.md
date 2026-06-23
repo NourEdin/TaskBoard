@@ -2,7 +2,7 @@
 
 Unified inbox and focus view for RTG engineers — Jira, GitLab, Calendar, Kimai, and manual todos. See [specs/mission.md](specs/mission.md) for scope, [specs/roadmap.md](specs/roadmap.md) for build phases, and [specs/style-guide.md](specs/style-guide.md) for RTG branding.
 
-## Local development (Phase 2 — Manual todos)
+## Local development (Phase 3 — Dashboard shell)
 
 **Prerequisites:** Docker and Docker Compose.
 
@@ -43,8 +43,8 @@ docker compose -f docker-compose.yml up --build
 
 1. Open **http://localhost:3000** — unauthenticated visitors are redirected to `/login`.
 2. **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part.
-3. After register or login, you land on `/` with your personal todo list.
-4. **Add todos** with the form on `/`; toggle complete, edit the title inline, or delete rows.
+3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Focus** placeholder section, and an **Inbox** section with your personal todo list.
+4. **Add todos** in the Inbox section; toggle complete, edit the title inline, or delete rows.
 5. Logout clears the session and returns to `/login`.
 
 Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts and manual todos persist via Prisma (`users`, `manual_todos` tables).
@@ -64,7 +64,7 @@ Install Playwright browsers once per container image (if E2E fails with a missin
 docker compose exec app npx playwright install chromium
 ```
 
-Phase 2 spec: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
+Phase 3 spec: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
 
 ## Vision
 
