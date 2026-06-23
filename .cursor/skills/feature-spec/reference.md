@@ -40,9 +40,11 @@ See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [r
 
 ## Decisions
 
+Populate only from **user answers** in the clarify step — not agent assumptions. Use **TBD** when the user deferred.
+
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| [Topic] | **[Choice]** | [Why — tie to mission/tech-stack when possible] |
+| [Topic] | **[Choice]** | [Why — tie to mission/tech-stack and the user's stated preference] |
 
 ---
 
