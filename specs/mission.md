@@ -45,6 +45,7 @@ Ordered by value; full rollout order in [roadmap.md](roadmap.md).
 - Avoid abstractions not yet needed.
 - Deletion over addition; boring over clever.
 - Security at trust boundaries: auth, credential storage, per-user data isolation.
+- **Automated tests for regressions** — From Phase 2 onward, each phase adds tests for new behavior; `npm test` must pass before merge ([tech-stack.md](tech-stack.md#testing)).
 
 ---
 

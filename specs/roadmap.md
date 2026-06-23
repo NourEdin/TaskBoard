@@ -10,13 +10,13 @@ Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.m
 
 ## Phases
 
-**Progress:** Mark a phase `- [x]` when its "Done when" criteria are met, validation for that phase passes, and `docker compose up` still works. On resume, start at the **first unchecked** phase — read its spec under `specs/` (if present) before implementing or speccing.
+**Progress:** Mark a phase `- [x]` when its "Done when" criteria are met, validation for that phase passes (manual checks **and** automated tests where required), and `docker compose up` still works. On resume, start at the **first unchecked** phase — read its spec under `specs/` (if present) before implementing or speccing.
 
 | Status | Phase | Goal | Done when |
 |--------|-------|------|-----------|
 | - [x] | **0 — Scaffold** | Repo runnable locally | `docker compose up` serves Next.js; Postgres healthy; empty dashboard without login |
 | - [ ] | **1 — Auth & users** | Per-user basic auth | Register/login/logout; password hashing; session cookie |
-| - [ ] | **2 — Manual todos** | Personal todo list | CRUD manual todos; appear on dashboard |
+| - [ ] | **2 — Manual todos** | Personal todo list | CRUD manual todos; appear on dashboard; automated tests pass |
 | - [ ] | **3 — Dashboard shell** | Unified layout | Task list UI, empty states, source badges, in-app "focus" section placeholder; RTG branding per [style-guide.md](style-guide.md) (fonts, dark theme, semantic color tokens) |
 | - [ ] | **4 — Jira read** | Jira in the inbox | User stores Jira token; fetch assigned/open tickets; display in list |
 | - [ ] | **5 — Priority rules (Jira)** | Focus view v1 | Highlight in-progress Jira + stale "waiting for review" (default constant until phase 11) |

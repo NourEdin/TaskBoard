@@ -18,6 +18,7 @@ RTG presents as a modern, AI-native technology group: confident, precise, and hu
 | **High contrast** | Body text on dark surfaces must meet WCAG AA where practical |
 | **Coral accent sparingly** | Primary color for CTAs, active states, focus rings — not large fills |
 | **Quiet chrome** | Nav, borders, and muted text stay subdued; content (tasks, timers) leads |
+| **Mobile-ready** | Layouts work on phone-width viewports; no horizontal scroll; touch-friendly controls |
 | **Boring over clever** | Match [mission.md](mission.md); no decorative animation unless it aids focus |
 
 ---
@@ -105,6 +106,30 @@ Do not reuse corporate marketing gradient heroes on internal lists.
 
 ---
 
+## Responsive design
+
+All UI from Phase 2 onward must be **responsive** — usable on narrow phone viewports through desktop monitors. Mobile-first Tailwind breakpoints; no separate mobile app in v1.
+
+| Breakpoint | Tailwind | Typical use |
+|------------|----------|-------------|
+| Default | *(none)* | Phone portrait — primary layout target for stacking |
+| `sm` | ≥640px | Large phone / small tablet — begin side-by-side forms where helpful |
+| `md` | ≥768px | Tablet / small laptop — wider padding, multi-column shell (Phase 3+) |
+| `lg` | ≥1024px | Desktop — full dashboard shell, optional sidebar |
+
+**Rules:**
+
+- **Mobile-first** — Base styles target the narrowest supported width (~320px); add `sm:`, `md:`, `lg:` for wider layouts. Do not design desktop-only and shrink as an afterthought.
+- **No horizontal scroll** — Page content must not overflow the viewport horizontally at 320px–768px except intentional scroll containers (e.g. wide code blocks — rare in v1).
+- **Touch targets** — Interactive controls (buttons, checkboxes, row actions) at least **44×44px** tap area or equivalent padding; do not rely on hover-only affordances on touch devices.
+- **Readable text** — Body text stays `text-base` (or `text-sm` for meta only); avoid shrinking titles below `text-xl` on mobile for primary headings.
+- **Forms** — Stack label + input + submit vertically on narrow screens; `flex-col` default, `sm:flex-row` when space allows (add-todo bar, auth forms).
+- **Task rows** — Title wraps; row actions wrap or collapse to a second line on narrow viewports rather than clipping or overflowing.
+- **Padding** — Page gutters: `px-4` default, `sm:px-6` on wider screens; match dashboard shell when Phase 3 lands.
+- **Viewport meta** — Next.js App Router sets viewport by default; verify pages render correctly in responsive devtools (375px and 768px spot-checks).
+
+**Out of scope (v1):** Dedicated tablet layouts, landscape-only optimizations, PWA install prompts, native mobile apps.
+
 ## Components
 
 Patterns inferred from [robustagroup.com](https://robustagroup.com/); adapt for density in a task tool.
@@ -177,8 +202,9 @@ When applying this guide in code:
 - [ ] Use semantic Tailwind classes (`bg-background`, `text-foreground`, …) in components
 - [ ] Verify contrast on `card` and `muted` surfaces
 - [ ] Auth and dashboard pages share the same tokens (no one-off login theme)
+- [ ] Layouts are responsive per [Responsive design](#responsive-design) — spot-check at 375px and 768px; no horizontal page scroll
 
-**Recommended phase:** Wire tokens and fonts in **Phase 3 — Dashboard shell** ([roadmap.md](roadmap.md)). Phases 1–2 may use unstyled or minimal UI until then.
+**Recommended phase:** Wire tokens, fonts, and responsive base layout in **Phase 2 — Manual todos** and **Phase 3 — Dashboard shell** ([roadmap.md](roadmap.md)). Phase 1 auth pages pick up shared tokens when Phase 2 themes the app.
 
 ---
 

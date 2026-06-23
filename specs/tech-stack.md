@@ -8,7 +8,7 @@ Concrete choices for RTG TaskBoard. Boundaries and non-goals in [mission.md](mis
 
 - **Framework:** Next.js (App Router) + React + TypeScript.
 - **UI:** Server components where sensible; client components for dashboard, timer controls, and interactive lists.
-- **Styling:** Tailwind CSS v4 (minimal boilerplate, fast solo iteration). Colors, typography, and component patterns follow [style-guide.md](style-guide.md) (aligned with [robustagroup.com](https://robustagroup.com/)).
+- **Styling:** Tailwind CSS v4 (minimal boilerplate, fast solo iteration). Colors, typography, and component patterns follow [style-guide.md](style-guide.md) (aligned with [robustagroup.com](https://robustagroup.com/)). **All UI must be responsive** (mobile-first; usable from ~320px up) — see style guide [Responsive design](style-guide.md#responsive-design).
 - **Fonts:** Raleway (body/UI) and Nunito Sans (headings) via `next/font/google` — see style guide.
 - **Theme:** Dark-first semantic tokens (`--background`, `--primary`, etc.) defined in `app/globals.css`; no light-mode toggle in v1.
 
@@ -98,3 +98,24 @@ flowchart LR
 - No microservices.
 - No message queue.
 - No Redis unless a measured need appears.
+
+---
+
+## Testing
+
+Automated tests are **required from Phase 2 onward**. Each implementation phase adds coverage for new behavior; tests run in the `app` container (`docker compose exec app npm test`) per the Docker-first workflow.
+
+| Layer | Tool | Scope |
+|-------|------|--------|
+| **Unit** | [Vitest](https://vitest.dev/) | Pure helpers, validation, data-access logic (Prisma mocked or test DB) |
+| **E2E** | [Playwright](https://playwright.dev/) | Critical user flows in a real browser (auth, CRUD, per-user isolation) |
+
+**Conventions:**
+
+- **`npm test`** — runs Vitest (`vitest run`); must pass before merging an implementation branch.
+- **`npm run test:e2e`** — runs Playwright (`playwright test`); required when the phase spec lists E2E cases (Phase 2+).
+- **Location** — unit tests colocated as `*.test.ts` next to source (e.g. `lib/todos.test.ts`) or under `tests/unit/`; E2E under `tests/e2e/*.spec.ts`.
+- **Docker** — install test devDependencies in the app image; document any one-time Playwright browser install. Prefer running all test commands via `docker compose exec app …`.
+- **CI** — when a pipeline is added, it must run `npm test` (and `npm run test:e2e` when the stack is available) on merge requests.
+
+Phases 0–1 had no test suite by design (smallest slice). Do not delete manual validation checklists — automated tests complement, not replace, merge-gate checks in phase `validation.md` files.
