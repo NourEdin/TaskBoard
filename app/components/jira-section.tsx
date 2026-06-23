@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { headers } from "next/headers";
+import { JiraIssueRow } from "@/app/components/jira-issue-row";
+import {
+  E2E_JIRA_MOCK_HEADER,
+  fetchAssignedOpenIssues,
+  fetchE2eJiraFixture,
+  getJiraSiteUrl,
+  isE2eJiraMockRequest,
+} from "@/lib/jira";
+import { getCredential } from "@/lib/integration-credentials";
+
+type JiraSectionProps = {
+  userId: string;
+  userEmail: string;
+};
+
+export async function JiraSection({ userId, userEmail }: JiraSectionProps) {
+  let body: React.ReactNode;
+
+  try {
+    const apiToken = await getCredential(userId, "jira");
+    const siteUrl = getJiraSiteUrl();
+
+    if (!apiToken) {
+      body = (
+        <p className="px-4 py-6 text-sm text-muted-foreground">
+          Connect Jira to see your assigned open issues.{" "}
+          <Link
+            href="/settings/integrations"
+            className="font-medium text-primary hover:underline"
+          >
+            Add your API token
+          </Link>
+          .
+        </p>
+      );
+    } else if (!siteUrl) {
+      body = (
+        <p className="px-4 py-6 text-sm text-destructive" role="alert">
+          Jira is not configured. Ask your administrator to set JIRA_SITE_URL.
+        </p>
+      );
+    } else {
+      const requestHeaders = await headers();
+      const result = isE2eJiraMockRequest(
+        requestHeaders.get(E2E_JIRA_MOCK_HEADER),
+      )
+        ? fetchE2eJiraFixture(siteUrl)
+        : await fetchAssignedOpenIssues({
+            siteUrl,
+            email: userEmail,
+            apiToken,
+          });
+
+      if (!result.ok) {
+        body = (
+          <p className="px-4 py-6 text-sm text-destructive" role="alert">
+            {result.error}
+          </p>
+        );
+      } else if (result.issues.length === 0) {
+        body = (
+          <p className="px-4 py-6 text-sm text-muted-foreground">
+            No open issues assigned to you in Jira.
+          </p>
+        );
+      } else {
+        body = (
+          <ul>
+            {result.issues.map((issue) => (
+              <JiraIssueRow key={issue.key} issue={issue} />
+            ))}
+          </ul>
+        );
+      }
+    }
+  } catch {
+    body = (
+      <p className="px-4 py-6 text-sm text-destructive" role="alert">
+        Could not load Jira issues. Try again later.
+      </p>
+    );
+  }
+
+  return (
+    <section aria-labelledby="jira-heading">
+      <h2
+        id="jira-heading"
+        className="font-display text-xl font-semibold tracking-tight sm:text-2xl"
+      >
+        Jira
+      </h2>
+      <div className="mt-4 overflow-hidden rounded-[var(--radius)] border border-border bg-card">
+        {body}
+      </div>
+    </section>
+  );
+}

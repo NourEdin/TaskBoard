@@ -2,16 +2,21 @@
 
 Unified inbox and focus view for RTG engineers — Jira, GitLab, Calendar, Kimai, and manual todos. See [specs/mission.md](specs/mission.md) for scope, [specs/roadmap.md](specs/roadmap.md) for build phases, and [specs/style-guide.md](specs/style-guide.md) for RTG branding.
 
-## Local development (Phase 3 — Dashboard shell)
+## Local development (Phase 4 — Jira read)
 
 **Prerequisites:** Docker and Docker Compose.
 
-Copy env placeholders and set a real session secret locally:
+Copy env placeholders and set secrets locally:
 
 ```bash
 cp .env.example .env
-# Edit .env: SESSION_SECRET must be 32+ characters (e.g. openssl rand -base64 32)
+# Edit .env:
+#   SESSION_SECRET — 32+ characters (openssl rand -base64 32)
+#   ENCRYPTION_KEY — 32+ characters (openssl rand -base64 32)
+#   JIRA_SITE_URL — your Jira Cloud site, e.g. https://your-org.atlassian.net (no trailing slash)
 ```
+
+E2E tests use a server-side fixture and do not require a special `JIRA_SITE_URL`; set your real org URL for manual Jira validation.
 
 First run (builds images):
 
@@ -39,15 +44,17 @@ Production-like run (built image, `npm start`, no bind mount):
 docker compose -f docker-compose.yml up --build
 ```
 
-### Auth and todo flow
+### Auth, todos, and Jira
 
 1. Open **http://localhost:3000** — unauthenticated visitors are redirected to `/login`.
 2. **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part.
-3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Focus** placeholder section, and an **Inbox** section with your personal todo list.
+3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Focus** placeholder section, an **Inbox** section with your personal todo list, and a **Jira** section below.
 4. **Add todos** in the Inbox section; toggle complete, edit the title inline, or delete rows.
-5. Logout clears the session and returns to `/login`.
+5. Open the **profile dropdown** (signed-in label in the top nav) → **Integrations** to save your Jira API token. The Jira site URL comes from `JIRA_SITE_URL` (ops-configured); auth uses your Task Board login email plus the token.
+6. Reload `/` — assigned open Jira issues appear in the Jira section (fetched on page load).
+7. **Sign out** from the profile dropdown clears the session and returns to `/login`.
 
-Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts and manual todos persist via Prisma (`users`, `manual_todos` tables).
+Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts, manual todos, and encrypted integration credentials persist via Prisma (`users`, `manual_todos`, `integration_credentials` tables).
 
 ### Automated tests
 
@@ -58,13 +65,15 @@ docker compose exec app npm test
 docker compose exec app npm run test:e2e
 ```
 
+E2E Jira tests use a server-side fixture (`x-playwright-jira-mock` header) — no real Jira account or special `JIRA_SITE_URL` required in CI.
+
 Playwright browser binaries are stored in the `app-playwright-browsers` named volume (via `PLAYWRIGHT_BROWSERS_PATH`), so they survive container rebuilds. Install Chromium once per fresh volume (if E2E fails with a missing-browser error):
 
 ```bash
 docker compose exec app npx playwright install chromium
 ```
 
-Phase 3 spec: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
+Phase 4 spec: [specs/2026-06-23-jira-read/](specs/2026-06-23-jira-read/) · Phase 3 shell: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
 
 ## Vision
 

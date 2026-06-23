@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -14,9 +15,24 @@ model User {
   displayName  String?      @map("display_name")
   createdAt    DateTime     @default(now()) @map("created_at")
   updatedAt    DateTime     @updatedAt @map("updated_at")
-  manualTodos  ManualTodo[]
+  manualTodos             ManualTodo[]
+  integrationCredentials  IntegrationCredential[]
 
   @@map("users")
+}
+
+model IntegrationCredential {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  provider        String
+  encryptedToken  String   @map("encrypted_token") @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@map("integration_credentials")
 }
 
 model ManualTodo {

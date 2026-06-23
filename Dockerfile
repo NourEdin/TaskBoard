@@ -8,6 +8,11 @@ RUN npm ci
 
 FROM base AS dev
 
+# Playwright Chromium system libraries for E2E inside the dev container
+RUN apt-get update \
+  && npx playwright install-deps chromium \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY . .
 
 EXPOSE 3000

@@ -1,6 +1,7 @@
 import { DashboardShell } from "@/app/components/dashboard-shell";
 import { FocusSection } from "@/app/components/focus-section";
 import { InboxSection } from "@/app/components/inbox-section";
+import { JiraSection } from "@/app/components/jira-section";
 import { TodoList } from "@/app/components/todo-list";
 import { getCurrentUser } from "@/lib/auth";
 import { listTodos } from "@/lib/todos";
@@ -24,6 +25,7 @@ export default async function Home() {
           <TodoList todos={todos} />
         </InboxSection>
       }
+      jira={<JiraSection userId={user.id} userEmail={user.email} />}
     />
   );
 }
