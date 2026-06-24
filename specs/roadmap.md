@@ -17,8 +17,8 @@ Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.m
 | - [x] | **0 — Scaffold** | Repo runnable locally | `docker compose up` serves Next.js; Postgres healthy; empty dashboard without login |
 | - [x] | **1 — Auth & users** | Per-user basic auth | Register/login/logout; password hashing; session cookie |
 | - [x] | **2 — Manual todos** | Personal todo list | CRUD manual todos; appear on dashboard; automated tests pass |
-| - [ ] | **3 — Dashboard shell** | Unified layout | Task list UI, empty states, source badges, in-app "focus" section placeholder; RTG branding per [style-guide.md](style-guide.md) (fonts, dark theme, semantic color tokens) |
-| - [ ] | **4 — Jira read** | Jira in the inbox | User stores Jira token; fetch assigned/open tickets; display in paginated list with search, filter (project, priority, status), and sort |
+| - [x] | **3 — Dashboard shell** | Unified layout | Task list UI, empty states, source badges, in-app "focus" section placeholder; RTG branding per [style-guide.md](style-guide.md) (fonts, dark theme, semantic color tokens) |
+| - [x] | **4 — Jira read** | Jira in the inbox | User stores Jira token; fetch assigned/open tickets; display in paginated list with search, filter (project, priority, status), and sort |
 | - [ ] | **5 — Priority rules (Jira)** | Focus view v1 | Highlight in-progress Jira + stale "waiting for review" (default constant until phase 11) |
 | - [ ] | **6 — Kimai timer** | Time tracking hook | Select task → start/stop Kimai timer; show active timer state |
 | - [ ] | **7 — MVP polish** | Daily driver | Cross-source unified sorting, loading/error states, manual refresh; dogfood daily |

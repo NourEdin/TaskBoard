@@ -35,16 +35,16 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 4. Focus section
 
-- [x] Add `app/components/focus-section.tsx` (or inline in shell) — section heading "Focus" with `font-display`.
+- [x] Add `app/components/focus-section.tsx` (or inline in shell) — section heading **Top Priority** with `font-display` and ⭐ emoji.
 - [x] Panel: `bg-card border border-border rounded-2xl` (or `rounded-[var(--radius)]` if preferred for consistency).
-- [x] Empty state: centered `text-muted-foreground` copy — e.g. "Focus items will appear here" (no skeleton rows, no fake tasks).
+- [x] Empty state: centered `text-muted-foreground` copy — e.g. "Top priority items will appear here" (no skeleton rows, no fake tasks).
 - [x] Section visible for all authenticated users (empty until Phase 5).
 
 ---
 
 ## 5. Unified inbox section
 
-- [x] Add inbox section wrapper with heading "Inbox" (or equivalent) above existing todo list.
+- [x] Add checklist section wrapper with heading **My Checklist** (📋) above existing todo list.
 - [x] Refactor `app/page.tsx` to use dashboard shell; pass todos into existing `TodoList` inside inbox section.
 - [x] Remove duplicate page-level header (title/sign-out) now handled by nav; keep "Task Board" only in nav wordmark.
 - [x] Preserve Phase 2 todo empty state, CRUD forms, row styling, and Manual badge — behavior unchanged.
@@ -62,8 +62,8 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 - [x] Add or extend E2E spec (e.g. `tests/e2e/dashboard-shell.spec.ts`) for logged-in `/`:
 - [x] Assert top nav visible with logo/wordmark (role or alt-based selector).
-- [x] Assert focus section heading and placeholder copy visible.
-- [x] Assert inbox section and todo UI present (empty state or list).
+- [x] Assert Top Priority section heading and placeholder copy visible.
+- [x] Assert My Checklist section and todo UI present (empty state or list).
 - [x] Keep existing Phase 2 E2E tests passing (`manual-todos.spec.ts`).
 - [x] Run `docker compose exec app npm run test:e2e` — exit 0.
 

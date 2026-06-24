@@ -42,18 +42,18 @@ docker compose exec app npm run db:migrate
 | 4   | Settings route protected   | Logged out: open `/settings/integrations`                        | Redirects to `**/login`**                                                                                            |
 | 5   | Profile dropdown           | Log in; open profile dropdown in top nav                         | **Integrations** link visible; navigates to `/settings/integrations`                                                 |
 | 6   | Save Jira token            | On integrations page, submit API token                           | Success feedback; token **not** shown in plaintext on reload; row in DB has encrypted value (not equal to plaintext) |
-| 7   | No token empty state       | New user, no token: open `/`                                     | Jira section shows connect/settings prompt; Inbox/manual todos still work                                            |
+| 7   | No token empty state       | New user, no token: open `/`                                     | Jira section shows connect/settings prompt; My Checklist/manual todos still work                                            |
 | 8   | Jira list (real or mocked) | User with token + open assigned issues (or E2E mock)             | Jira section lists issues with key, summary, status, priority                                                        |
 | 9   | Link to Jira               | Click issue key/summary link                                     | Opens `{JIRA_SITE_URL}/browse/{KEY}` in new tab                                                                      |
-| 10  | List toolbar               | View Jira section with issues                                    | Search field; filters for project, priority, status; sort control; pagination controls visible                       |
+| 10  | List toolbar               | View Jira section with issues                                    | Search field; filters for project, priority, status; sort control; ticket counts; load-more when applicable                       |
 | 11  | Search                     | Enter issue key or summary substring in search; submit/navigate  | List narrows to matching issues; clearing search restores full list                                                  |
 | 12  | Filter                     | Select project, priority, or status filter                        | List shows only matching issues; "All" clears that filter                                                            |
 | 13  | Sort                       | Change sort field (project / priority / status) and direction    | Row order updates per selection (visible on mock or real data)                                                       |
-| 14  | Pagination                 | Open assigned issues spanning more than one page (or E2E mock)   | Next/previous (or equivalent) navigates pages; page indicator accurate; URL params reflect page state                |
-| 15  | Separate sections          | View `/` with todos + Jira issues                                | **Inbox** contains manual todos only; **Jira** section is separate below                                             |
-| 16  | Focus unchanged            | View `/`                                                         | Focus section still placeholder empty card (Phase 3)                                                                 |
+| 14  | Load more                  | Open assigned issues spanning more than 25 items (or E2E mock)   | **Load more** appends next batch; visible count increases; no page-number labels; button hides on last batch                |
+| 15  | Separate sections          | View `/` with todos + Jira issues                                | **My Checklist** contains manual todos only; **Jira** section is separate below                                             |
+| 16  | Top Priority unchanged            | View `/`                                                         | Top Priority section still placeholder empty card (Phase 3)                                                                 |
 | 17  | Jira badge                 | Inspect Jira row                                                 | Blue-accent **Jira** source badge per style guide                                                                    |
-| 18  | API error handling         | Temporarily set invalid token or bad `JIRA_SITE_URL`; reload `/` | Jira section shows error message; Inbox unaffected                                                                   |
+| 18  | API error handling         | Temporarily set invalid token or bad `JIRA_SITE_URL`; reload `/` | Jira section shows error message; My Checklist unaffected                                                                   |
 | 19  | Per-user isolation         | User A saves token; log in as User B                             | User B does not see User A's issues or token state                                                                   |
 | 20  | Unit tests                 | `docker compose exec app npm test`                               | All tests pass (JQL, mapper, sanitization, encryption helpers)                                                         |
 | 21  | E2E tests                  | `docker compose exec app npm run test:e2e`                       | Jira-read spec passes with server-side fixture (no real Jira HTTP; any `JIRA_SITE_URL` is fine)                    |
@@ -94,6 +94,6 @@ Phase-specific gate for **phase-security-check**; baseline in [security-baseline
 - Manual validation against **real Jira Cloud** is recommended once before merge even when E2E uses mocks.
 - Check #6: verify encryption — `encrypted_token` column must not store plaintext API token.
 - Phase 4 does not add focus priority rules, Kimai timer, or manual refresh — those are later phases.
-- Phase 4 **does** include Jira-section pagination, filter, sort, and search; global cross-source search remains [backlog](../backlog/2026-06-23-unified-search.md).
+- Phase 4 **does** include Jira-section load-more pagination, filter, sort, and search; global cross-source search remains [backlog](../backlog/2026-06-23-unified-search.md).
 - Jira auth uses **login email + API token**; if RTG Jira email differs from Task Board email, users will see API errors until a separate email field is added (out of scope for Phase 4).
 

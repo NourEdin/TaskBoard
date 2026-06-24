@@ -80,7 +80,8 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 9. Jira list toolbar
 
-- [x] Add `app/components/jira-list-toolbar.tsx` (server or client as needed): search input; filter dropdowns for project, priority, status; sort field + direction; pagination prev/next with page indicator.
+- [x] Add `app/components/jira-list-toolbar.tsx` (server or client as needed): search input; filter dropdowns for project, priority, status; sort field + direction; ticket count summary.
+- [x] Add `app/components/jira-issue-list.tsx` + `app/actions/jira.ts`: **Load more** appends next 25 issues via server action; scrollable list area with fixed max-height.
 - [x] Toolbar submits via URL search params (GET navigation or `useRouter` push) so state is shareable and refresh-safe.
 - [x] Responsive layout at 375px: controls stack/wrap without horizontal scroll; touch-friendly targets (`min-h-11`).
 - [x] Hide toolbar when Jira section is in connect/error state; show when listing issues (including zero results after filter).
@@ -101,7 +102,7 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 - [x] Add `lib/jira.test.ts`: JQL builder (base, filters, search, sort), response mapper (fixture JSON from Jira search API), query sanitization.
 - [x] Add encryption or credential helper unit tests with fixed test key.
 - [x] Extend E2E Jira fixture: enough issues for pagination; varied project, priority, status for filter/sort tests.
-- [x] Add `tests/e2e/jira-read.spec.ts`: send `x-playwright-jira-mock: 1` via Playwright `extraHTTPHeaders`; cover no-token state, save token, dashboard list with fixture issues, search/filter/sort/pagination, user isolation.
+- [x] Add `tests/e2e/jira-read.spec.ts`: send `x-playwright-jira-mock: 1` via Playwright `extraHTTPHeaders`; cover no-token state, save token, dashboard list with fixture issues, search/filter/sort/load-more, user isolation.
 - [x] Document E2E fixture header in test file or README snippet.
 - [x] Verify `docker compose exec app npm test` and `npm run test:e2e` pass.
 

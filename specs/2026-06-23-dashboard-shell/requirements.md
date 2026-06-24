@@ -10,7 +10,7 @@ See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [r
 
 Phase 3 refactors the authenticated home (`/`) into a unified **dashboard shell**: top navigation with RTG branding, a **focus** section placeholder at the top, and the **unified inbox** (manual todos from Phase 2) below. Design tokens, fonts, and manual todo CRUD remain from Phase 2; this phase is primarily layout and shell structure per [style-guide.md](../style-guide.md) (dark theme, `max-w-7xl`, nav blur, focus-then-inbox hierarchy). No sidebar.
 
-The focus section shows a styled empty card with muted copy (e.g. "Focus items will appear here") until Phase 5 priority rules land. Source badges stay **manual-only** on real todo rows — no placeholder badges for Jira, GitLab, Kimai, or Calendar.
+The Top Priority section shows a styled empty card with muted copy (e.g. "Top priority items will appear here") until Phase 5 priority rules land. Source badges stay **manual-only** on real todo rows — no placeholder badges for Jira, GitLab, Kimai, or Calendar.
 
 This satisfies the roadmap done-when: **task list UI, empty states, source badges, in-app "focus" section placeholder; RTG branding** (tokens/fonts from Phase 2; Phase 3 adds nav logo/wordmark and dashboard layout).
 
@@ -21,8 +21,8 @@ This satisfies the roadmap done-when: **task list UI, empty states, source badge
 - **Dashboard layout component** — Shared shell for authenticated `/`: `max-w-7xl` centered content, `px-4 sm:px-6`, vertical stack (focus → inbox).
 - **Top navigation** — `bg-background/80 backdrop-blur` bar with bottom `border-border`; RTG logo asset + "Task Board" wordmark; signed-in user label; sign-out control (secondary/ghost per style guide).
 - **Logo asset** — Store official RTG mark under `public/` (source from corporate site or brand kit per style guide); do not stretch or recolor.
-- **Focus section** — Card/panel (`bg-card border border-border`, optional `rounded-2xl` for large panel); section heading (e.g. "Focus"); empty-state inner content: centered `muted-foreground` copy indicating focus items will appear later.
-- **Unified inbox section** — Section heading (e.g. "Inbox" or "All tasks"); contains existing Phase 2 todo list (CRUD, empty state, row styling unchanged in behavior).
+- **Focus section** — Card/panel (`bg-card border border-border`, optional `rounded-2xl` for large panel); section heading **Top Priority** with `font-display`; empty-state inner content: centered `muted-foreground` copy — e.g. "Top priority items will appear here".
+- **My Checklist section** — Section heading **My Checklist**; contains existing Phase 2 todo list (CRUD, empty state, row styling unchanged in behavior).
 - **Manual source badge** — Keep neutral "Manual" chip on todo rows only (Phase 2 behavior).
 - **Responsive shell** — Mobile-first; no horizontal page scroll at 320px+; nav and sections stack cleanly on narrow viewports per [style-guide.md](../style-guide.md#responsive-design).
 - **Auth unchanged** — Register/login/logout and route protection from Phase 1; todo data model and server actions from Phase 2 unchanged.
@@ -59,12 +59,12 @@ This satisfies the roadmap done-when: **task list UI, empty states, source badge
 | Spec directory | **`specs/2026-06-23-dashboard-shell/`** | ISO date + short name |
 | Layout | **Top nav + focus section + unified inbox below; no sidebar** | User choice; matches style guide dashboard shell without optional sidebar |
 | Content width | **`max-w-7xl mx-auto`** on dashboard main | Style guide dashboard shell; replaces Phase 2 `max-w-3xl` on home |
-| Focus placeholder | **Empty card with muted copy** (e.g. "Focus items will appear here") | User choice; no skeleton rows or hidden shell |
+| Focus placeholder | **Empty card with muted copy** (e.g. "Top priority items will appear here") | User choice; no skeleton rows or hidden shell |
 | Source badges | **Manual only on real todos** | User choice; Phase 2 badge retained; no future-source placeholders |
 | Branding | **Top nav with RTG logo + "Task Board" wordmark** | User choice; blur navbar per style guide |
 | Footer | **None in Phase 3** | User did not select footer branding option |
 | Todo CRUD / data model | **No changes** to Phase 2 behavior | Shell refactor only |
-| Section titles | **"Focus" and "Inbox"** (or close equivalent) | Clear hierarchy; boring labels |
+| Section titles | **"Top Priority"** and **"My Checklist"** with optional leading emoji (⭐ / 📋) | Clear hierarchy; user-facing labels updated post-MVP polish |
 | Nav user + logout | **Retain in top nav** (relocate from inline page header) | Daily-driver access; consistent chrome |
 | Automated tests | **Playwright E2E** — assert nav, focus section, inbox visible when logged in | User choice; extend existing E2E suite |
 | Unit tests | **No new Vitest required** for layout-only work | Existing Phase 2 unit tests must still pass |

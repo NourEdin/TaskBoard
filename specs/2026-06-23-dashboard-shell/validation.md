@@ -38,11 +38,11 @@ docker compose exec app npm run test:e2e
 | 2 | Auth still works | Register or login | `/` loads; logout works |
 | 3 | Top navigation | Log in; open `/` | Nav bar with logo image + "Task Board" wordmark; sign-out control visible |
 | 4 | Nav styling | Inspect nav in browser | `backdrop-blur` / semi-transparent background; bottom border; matches style guide nav pattern |
-| 5 | Focus section | On `/` | "Focus" section visible above inbox |
-| 6 | Focus placeholder | On `/` with no priority items | Empty card with muted copy (e.g. "Focus items will appear here"); no fake task rows |
-| 7 | Inbox section | On `/` | "Inbox" (or equivalent) section heading; todo list below focus |
+| 5 | Top Priority section | On `/` | **Top Priority** section visible above My Checklist |
+| 6 | Top Priority placeholder | On `/` with no priority items | Empty card with muted copy (e.g. "Top priority items will appear here"); no fake task rows |
+| 7 | My Checklist section | On `/` | **My Checklist** section heading; todo list below Top Priority |
 | 8 | Todo CRUD preserved | Create, toggle, edit, delete a todo | Same behavior as Phase 2; data persists after refresh |
-| 9 | Todo empty state | User with zero todos | Inbox empty state still shows add form and muted copy |
+| 9 | Todo empty state | User with zero todos | My Checklist empty state still shows add form and muted copy |
 | 10 | Manual badge | View a todo row | Neutral "Manual" chip still present |
 | 11 | Layout width | Inspect main content on desktop | Content centered with **`max-w-7xl`** (not narrow `max-w-3xl` shell) |
 | 12 | No sidebar | View `/` at desktop width | No left sidebar navigation |
@@ -55,7 +55,7 @@ docker compose exec app npm run test:e2e
 | 19 | Unauthenticated access | Log out; visit `/` | Redirects to **`/login`** |
 | 20 | Roadmap alignment | Compare to [roadmap Phase 3](../roadmap.md) | Task list UI, empty states, manual source badge, focus placeholder, RTG branding in shell |
 | 21 | Unit tests pass | `docker compose exec app npm test` | Vitest exits **0**; Phase 2 tests still pass |
-| 22 | E2E shell tests pass | `docker compose exec app npm run test:e2e` | Playwright exits **0**; logged-in home asserts nav + focus + inbox |
+| 22 | E2E shell tests pass | `docker compose exec app npm run test:e2e` | Playwright exits **0**; logged-in home asserts nav + Top Priority + My Checklist |
 | 23 | Compose persistence | `docker compose down && docker compose up` | Stack starts; user and todos still present |
 
 ---
