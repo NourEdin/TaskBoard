@@ -11,7 +11,7 @@ import {
   sanitizeJqlLiteral,
   sanitizeJqlSearchTerm,
 } from "@/lib/jira";
-import { parseJiraListParams } from "@/lib/jira-list-params";
+import { computeJiraTotalPages, parseJiraListParams } from "@/lib/jira-list-params";
 
 describe("needsClientSideJiraSearch", () => {
   it("requires client-side matching for short terms and lucene specials", () => {
@@ -73,6 +73,17 @@ describe("buildAssigneeOpenJql", () => {
         search: 'bad" OR 1=1',
       }),
     ).toBe("assignee = currentUser() AND statusCategory != Done");
+  });
+
+  it("restricts to active sprints when requested", () => {
+    expect(
+      buildAssigneeOpenJql({
+        activeSprintsOnly: true,
+        filters: { project: "RTG" },
+      }),
+    ).toBe(
+      'assignee = currentUser() AND statusCategory != Done AND sprint in openSprints() AND project = "RTG"',
+    );
   });
 });
 
@@ -188,6 +199,14 @@ describe("isE2eJiraMockRequest", () => {
   });
 });
 
+describe("computeJiraTotalPages", () => {
+  it("returns zero for empty lists and ceil for partial pages", () => {
+    expect(computeJiraTotalPages(0)).toBe(0);
+    expect(computeJiraTotalPages(25)).toBe(1);
+    expect(computeJiraTotalPages(26)).toBe(2);
+  });
+});
+
 describe("fetchE2eJiraFixture", () => {
   it("returns mapped fixture issues for the configured site URL", () => {
     const result = fetchE2eJiraFixture(
@@ -271,26 +290,68 @@ describe("fetchE2eJiraFixture", () => {
     expect(byBe.issues.some((issue) => issue.key === "RTG-50")).toBe(true);
     expect(byBracket.issues.some((issue) => issue.key === "RTG-50")).toBe(true);
   });
+
+  it("filters to active sprint fixture issues when enabled", () => {
+    const all = fetchE2eJiraFixture(
+      "https://example.atlassian.net",
+      parseJiraListParams({}),
+    );
+    const activeOnly = fetchE2eJiraFixture(
+      "https://example.atlassian.net",
+      parseJiraListParams({ jiraActiveSprints: "1" }),
+    );
+
+    expect(all.ok).toBe(true);
+    expect(activeOnly.ok).toBe(true);
+    if (!all.ok || !activeOnly.ok) {
+      return;
+    }
+
+    expect(all.issues.length).toBeGreaterThan(activeOnly.issues.length);
+    expect(activeOnly.totalCount).toBe(4);
+    expect(activeOnly.issues.map((issue) => issue.key).sort()).toEqual([
+      "OPS-10",
+      "RTG-42",
+      "RTG-50",
+      "WEB-5",
+    ]);
+  });
 });
 
 describe("fetchAssignedOpenIssues", () => {
+  function createJiraFetchMock(
+    searchResponse: Record<string, unknown>,
+    approximateCount = 1,
+  ) {
+    return vi.fn().mockImplementation((url: string) => {
+      if (url.includes("/search/approximate-count")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ count: approximateCount }),
+        });
+      }
+
+      return Promise.resolve({
+        ok: true,
+        json: async () => searchResponse,
+      });
+    });
+  }
+
   it("posts JQL search and maps issues", async () => {
-    const fetchFn = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        issues: [
-          {
-            key: "ABC-1",
-            fields: {
-              summary: "Test",
-              status: { name: "Open" },
-              priority: { name: "High" },
-              project: { key: "ABC" },
-            },
+    const fetchFn = createJiraFetchMock({
+      issues: [
+        {
+          key: "ABC-1",
+          fields: {
+            summary: "Test",
+            status: { name: "Open" },
+            priority: { name: "High" },
+            project: { key: "ABC" },
           },
-        ],
-        isLast: true,
-      }),
+        },
+      ],
+      isLast: true,
     });
 
     const result = await fetchAssignedOpenIssues({
@@ -321,6 +382,7 @@ describe("fetchAssignedOpenIssues", () => {
       nextPageToken: undefined,
       isLast: true,
       page: 1,
+      totalCount: 1,
     });
 
     expect(fetchFn).toHaveBeenCalledWith(
@@ -333,31 +395,28 @@ describe("fetchAssignedOpenIssues", () => {
   });
 
   it("uses client-side search for short queries", async () => {
-    const fetchFn = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        issues: [
-          {
-            key: "RTG-50",
-            fields: {
-              summary: "[BE] Techieplus.plus Deployment Checklist",
-              status: { name: "To Do" },
-              priority: { name: "Medium" },
-              project: { key: "RTG" },
-            },
+    const fetchFn = createJiraFetchMock({
+      issues: [
+        {
+          key: "RTG-50",
+          fields: {
+            summary: "[BE] Techieplus.plus Deployment Checklist",
+            status: { name: "To Do" },
+            priority: { name: "Medium" },
+            project: { key: "RTG" },
           },
-          {
-            key: "RTG-99",
-            fields: {
-              summary: "Second mock issue",
-              status: { name: "To Do" },
-              priority: { name: "Low" },
-              project: { key: "RTG" },
-            },
+        },
+        {
+          key: "RTG-99",
+          fields: {
+            summary: "Second mock issue",
+            status: { name: "To Do" },
+            priority: { name: "Low" },
+            project: { key: "RTG" },
           },
-        ],
-        isLast: true,
-      }),
+        },
+      ],
+      isLast: true,
     });
 
     const result = await fetchAssignedOpenIssues({
@@ -383,6 +442,7 @@ describe("fetchAssignedOpenIssues", () => {
         url: "https://example.atlassian.net/browse/RTG-50",
       },
     ]);
+    expect(result.totalCount).toBe(1);
 
     const firstBody = JSON.parse(String(fetchFn.mock.calls[0]?.[1]?.body));
     expect(firstBody.jql).not.toContain("summary ~");
@@ -408,5 +468,31 @@ describe("fetchAssignedOpenIssues", () => {
       error: "Jira rejected the credentials. Check your API token and email.",
     });
     expect(JSON.stringify(result)).not.toContain("bad-secret");
+  });
+
+  it("does not log Jira debug output in production", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "production");
+
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: async () => "sensitive error body",
+    });
+
+    await fetchAssignedOpenIssues({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "secret",
+      listParams: parseJiraListParams({}),
+      fetchFn,
+    });
+
+    expect(
+      infoSpy.mock.calls.some((call) => call[0] === "[jira]"),
+    ).toBe(false);
+
+    vi.unstubAllEnvs();
+    infoSpy.mockRestore();
   });
 });

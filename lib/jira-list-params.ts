@@ -1,5 +1,12 @@
 export const JIRA_PAGE_SIZE = 25;
 
+export function computeJiraTotalPages(totalCount: number): number {
+  if (totalCount <= 0) {
+    return 0;
+  }
+  return Math.ceil(totalCount / JIRA_PAGE_SIZE);
+}
+
 export const JIRA_PARAM_SEARCH = "jiraSearch";
 export const JIRA_PARAM_PROJECT = "jiraProject";
 export const JIRA_PARAM_PRIORITY = "jiraPriority";
@@ -8,6 +15,7 @@ export const JIRA_PARAM_SORT = "jiraSort";
 export const JIRA_PARAM_ORDER = "jiraOrder";
 export const JIRA_PARAM_PAGE = "jiraPage";
 export const JIRA_PARAM_PAGE_TOKEN = "jiraPageToken";
+export const JIRA_PARAM_ACTIVE_SPRINTS = "jiraActiveSprints";
 
 export type JiraSortField = "project" | "priority" | "status";
 export type JiraSortDirection = "asc" | "desc";
@@ -24,6 +32,7 @@ export type JiraListParams = {
   sort: { field: JiraSortField; direction: JiraSortDirection };
   page: number;
   pageToken?: string;
+  activeSprintsOnly: boolean;
 };
 
 const SORT_FIELDS = new Set<JiraSortField>(["project", "priority", "status"]);
@@ -69,6 +78,8 @@ export function parseJiraListParams(
   const status = firstValue(searchParams[JIRA_PARAM_STATUS])?.trim();
   const search = firstValue(searchParams[JIRA_PARAM_SEARCH])?.trim() ?? "";
   const pageToken = firstValue(searchParams[JIRA_PARAM_PAGE_TOKEN])?.trim();
+  const activeSprintsOnly =
+    firstValue(searchParams[JIRA_PARAM_ACTIVE_SPRINTS]) === "1";
 
   return {
     search,
@@ -80,6 +91,7 @@ export function parseJiraListParams(
     sort: { field, direction },
     page: parsePositiveInt(firstValue(searchParams[JIRA_PARAM_PAGE])),
     pageToken: pageToken || undefined,
+    activeSprintsOnly,
   };
 }
 
@@ -89,6 +101,7 @@ export function hasActiveJiraListFilters(params: JiraListParams): boolean {
       params.filters.project ||
       params.filters.priority ||
       params.filters.status ||
+      params.activeSprintsOnly ||
       params.page > 1 ||
       params.pageToken,
   );
@@ -105,6 +118,7 @@ export function buildJiraListQuery(
     sortOrder: JiraSortDirection;
     page: number;
     pageToken: string | null;
+    activeSprintsOnly: boolean;
   }> = {},
 ): string {
   const query = new URLSearchParams();
@@ -120,6 +134,8 @@ export function buildJiraListQuery(
     overrides.pageToken === null
       ? undefined
       : (overrides.pageToken ?? params.pageToken);
+  const activeSprintsOnly =
+    overrides.activeSprintsOnly ?? params.activeSprintsOnly;
 
   if (search) {
     query.set(JIRA_PARAM_SEARCH, search);
@@ -144,6 +160,9 @@ export function buildJiraListQuery(
   }
   if (pageToken) {
     query.set(JIRA_PARAM_PAGE_TOKEN, pageToken);
+  }
+  if (activeSprintsOnly) {
+    query.set(JIRA_PARAM_ACTIVE_SPRINTS, "1");
   }
 
   const serialized = query.toString();

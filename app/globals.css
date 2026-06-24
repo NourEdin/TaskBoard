@@ -53,3 +53,25 @@
 body {
   font-family: var(--font-sans);
 }
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+@keyframes jira-list-loading {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.jira-list-loading-bar {
+  animation: jira-list-loading 1.1s ease-in-out infinite;
+}

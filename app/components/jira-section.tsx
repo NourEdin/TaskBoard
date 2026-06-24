@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { JiraIssueRow } from "@/app/components/jira-issue-row";
+import { JiraListFrame } from "@/app/components/jira-list-frame";
 import { JiraListToolbar } from "@/app/components/jira-list-toolbar";
 import {
   E2E_JIRA_MOCK_HEADER,
@@ -85,6 +86,8 @@ export async function JiraSection({
               filterOptions={result.filterOptions}
               page={result.page}
               hasNextPage={!result.isLast}
+              totalCount={result.totalCount}
+              visibleCount={result.issues.length}
             />
           );
         }
@@ -124,10 +127,10 @@ export async function JiraSection({
       >
         Jira
       </h2>
-      <div className="mt-4 overflow-hidden rounded-[var(--radius)] border border-border bg-card">
+      <JiraListFrame listParams={listParams}>
         {toolbar}
         {body}
-      </div>
+      </JiraListFrame>
     </section>
   );
 }

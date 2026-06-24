@@ -106,6 +106,24 @@ test.describe("jira read", () => {
     await expect(page.getByText("RTG-42")).not.toBeVisible();
   });
 
+  test("active sprints filter reduces mocked list", async ({ page }) => {
+    const email = uniqueEmail("jira-sprint");
+    await registerUser(page, email);
+    await openProfileMenu(page);
+    await page.getByRole("menuitem", { name: "Integrations" }).click();
+    await page.getByLabel("Jira API token").fill("test-jira-token");
+    await page.getByRole("button", { name: "Save token" }).click();
+    await page.goto("/");
+
+    await page.locator("#jira-filter-active-sprints").click();
+
+    await expect(page).toHaveURL(/jiraActiveSprints=1/);
+    await expect(page.locator("#jira-filter-active-sprints")).toBeChecked();
+    await expect(page.getByText("RTG-42")).toBeVisible();
+    await expect(page.getByText("RTG-99")).not.toBeVisible();
+    await expect(page.getByText("4 tickets · 4 visible · 1 page")).toBeVisible();
+  });
+
   test("status filter reduces mocked list", async ({ page }) => {
     const email = uniqueEmail("jira-filter");
     await registerUser(page, email);
@@ -132,10 +150,12 @@ test.describe("jira read", () => {
     await page.goto("/");
 
     await expect(page.getByRole("link", { name: "OPS-10" })).toBeVisible();
+    await expect(page.getByText("31 tickets · 25 visible · 2 pages")).toBeVisible();
     await page.getByRole("button", { name: "Next" }).click();
 
     await expect(page).toHaveURL(/jiraPage=2/);
-    await expect(page.getByText("Page 2")).toBeVisible();
+    await expect(page.getByText("Page 2 of 2")).toBeVisible();
+    await expect(page.getByText("31 tickets · 6 visible · 2 pages")).toBeVisible();
     await expect(page.getByRole("link", { name: "OPS-10" })).not.toBeVisible();
   });
 

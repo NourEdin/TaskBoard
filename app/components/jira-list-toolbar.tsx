@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useJiraListNavigation } from "@/app/components/jira-list-frame";
 import {
-  buildJiraListQuery,
+  computeJiraTotalPages,
   JIRA_PARAM_SEARCH,
   type JiraListParams,
   type JiraSortDirection,
@@ -16,6 +16,8 @@ type JiraListToolbarProps = {
   filterOptions: JiraFilterOptions;
   page: number;
   hasNextPage: boolean;
+  totalCount: number;
+  visibleCount: number;
 };
 
 const controlClassName =
@@ -26,24 +28,16 @@ export function JiraListToolbar({
   filterOptions,
   page,
   hasNextPage,
+  totalCount,
+  visibleCount,
 }: JiraListToolbarProps) {
-  const router = useRouter();
+  const { navigate, isPending } = useJiraListNavigation();
   const [searchDraft, setSearchDraft] = useState(listParams.search);
+  const totalPages = computeJiraTotalPages(totalCount);
 
-  function navigate(
-    overrides: Partial<{
-      search: string;
-      project: string;
-      priority: string;
-      status: string;
-      sortField: JiraSortField;
-      sortOrder: JiraSortDirection;
-      page: number;
-      pageToken: string | null;
-    }>,
-  ) {
-    router.push(`/${buildJiraListQuery(listParams, overrides)}`);
-  }
+  useEffect(() => {
+    setSearchDraft(listParams.search);
+  }, [listParams.search]);
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,17 +61,37 @@ export function JiraListToolbar({
         />
         <button
           type="submit"
-          className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          disabled={isPending}
+          className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Search
         </button>
       </form>
+
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+        <input
+          id="jira-filter-active-sprints"
+          type="checkbox"
+          disabled={isPending}
+          checked={listParams.activeSprintsOnly}
+          onChange={(event) =>
+            navigate({
+              activeSprintsOnly: event.target.checked,
+              page: 1,
+              pageToken: null,
+            })
+          }
+          className="size-4 rounded border border-input"
+        />
+        <span className="font-medium">Active sprints only</span>
+      </label>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <label htmlFor="jira-filter-project" className="space-y-1 text-sm">
           <span className="font-medium">Project</span>
           <select
             id="jira-filter-project"
+            disabled={isPending}
             className={controlClassName}
             value={listParams.filters.project ?? ""}
             onChange={(event) =>
@@ -101,6 +115,7 @@ export function JiraListToolbar({
           <span className="font-medium">Priority</span>
           <select
             id="jira-filter-priority"
+            disabled={isPending}
             className={controlClassName}
             value={listParams.filters.priority ?? ""}
             onChange={(event) =>
@@ -124,6 +139,7 @@ export function JiraListToolbar({
           <span className="font-medium">Status</span>
           <select
             id="jira-filter-status"
+            disabled={isPending}
             className={controlClassName}
             value={listParams.filters.status ?? ""}
             onChange={(event) =>
@@ -147,6 +163,7 @@ export function JiraListToolbar({
           <span className="font-medium">Sort by</span>
           <select
             id="jira-sort-field"
+            disabled={isPending}
             className={controlClassName}
             value={listParams.sort.field}
             onChange={(event) =>
@@ -167,6 +184,7 @@ export function JiraListToolbar({
           <span className="font-medium">Direction</span>
           <select
             id="jira-sort-order"
+            disabled={isPending}
             className={controlClassName}
             value={listParams.sort.direction}
             onChange={(event) =>
@@ -184,11 +202,29 @@ export function JiraListToolbar({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Page {page}</p>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>
+            {totalCount} {totalCount === 1 ? "ticket" : "tickets"} · {visibleCount}{" "}
+            visible · {totalPages} {totalPages === 1 ? "page" : "pages"}
+          </p>
+          <p>
+            Page {page}
+            {totalPages > 0 ? ` of ${totalPages}` : ""}
+          </p>
+          {isPending ? (
+            <p className="flex items-center gap-2 text-foreground" role="status">
+              <span
+                className="inline-block size-3.5 animate-spin rounded-full border-2 border-muted-foreground border-t-primary"
+                aria-hidden="true"
+              />
+              Loading…
+            </p>
+          ) : null}
+        </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={page <= 1}
+            disabled={isPending || page <= 1}
             onClick={() =>
               navigate({
                 page: Math.max(1, page - 1),
@@ -201,7 +237,7 @@ export function JiraListToolbar({
           </button>
           <button
             type="button"
-            disabled={!hasNextPage}
+            disabled={isPending || !hasNextPage}
             onClick={() =>
               navigate({
                 page: page + 1,

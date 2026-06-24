@@ -29,6 +29,7 @@ export type JiraFetchResult =
       nextPageToken?: string | null;
       isLast: boolean;
       page: number;
+      totalCount: number;
     }
   | { ok: false; error: string };
 
@@ -102,8 +103,13 @@ export function buildAssigneeOpenJql(options?: {
   filters?: JiraListFilters;
   search?: string;
   sort?: { field: JiraSortField; direction: JiraSortDirection };
+  activeSprintsOnly?: boolean;
 }): string {
   const clauses = ["assignee = currentUser()", "statusCategory != Done"];
+
+  if (options?.activeSprintsOnly) {
+    clauses.push("sprint in openSprints()");
+  }
 
   if (options?.filters?.project) {
     const project = sanitizeJqlLiteral(options.filters.project);
@@ -482,6 +488,14 @@ const E2E_JIRA_SEARCH_FIXTURE: JiraSearchResponse = {
   ],
 };
 
+/** E2E fixture keys treated as in an active sprint when the filter is enabled. */
+const E2E_ACTIVE_SPRINT_KEYS = new Set([
+  "RTG-42",
+  "RTG-50",
+  "OPS-10",
+  "WEB-5",
+]);
+
 export function isE2eJiraMockRequest(headerValue: string | null): boolean {
   return (
     process.env.NODE_ENV !== "production" && headerValue?.trim() === "1"
@@ -525,13 +539,30 @@ function issueMatchesFilters(
 function paginateIssues(
   issues: JiraIssue[],
   page: number,
-): { pageIssues: JiraIssue[]; isLast: boolean; nextPageToken: string | null } {
+): {
+  pageIssues: JiraIssue[];
+  isLast: boolean;
+  nextPageToken: string | null;
+  totalCount: number;
+} {
+  const totalCount = issues.length;
   const start = (page - 1) * JIRA_PAGE_SIZE;
   const pageIssues = issues.slice(start, start + JIRA_PAGE_SIZE);
   const isLast = start + JIRA_PAGE_SIZE >= issues.length;
   const nextPageToken = isLast ? null : `mock-page:${page + 1}`;
 
-  return { pageIssues, isLast, nextPageToken };
+  return { pageIssues, isLast, nextPageToken, totalCount };
+}
+
+function estimateJiraTotalCount(
+  page: number,
+  visibleCount: number,
+  isLast: boolean,
+): number {
+  if (isLast) {
+    return (page - 1) * JIRA_PAGE_SIZE + visibleCount;
+  }
+  return page * JIRA_PAGE_SIZE;
 }
 
 export function fetchE2eJiraFixture(
@@ -545,11 +576,16 @@ export function fetchE2eJiraFixture(
     .filter((issue) =>
       issueMatchesFilters(issue, listParams.filters, listParams.search),
     )
+    .filter(
+      (issue) =>
+        !listParams.activeSprintsOnly ||
+        E2E_ACTIVE_SPRINT_KEYS.has(issue.key),
+    )
     .sort((a, b) =>
       compareIssues(a, b, listParams.sort.field, listParams.sort.direction),
     );
 
-  const { pageIssues, isLast, nextPageToken } = paginateIssues(
+  const { pageIssues, isLast, nextPageToken, totalCount } = paginateIssues(
     filtered,
     listParams.page,
   );
@@ -561,10 +597,14 @@ export function fetchE2eJiraFixture(
     nextPageToken,
     isLast,
     page: listParams.page,
+    totalCount,
   };
 }
 
 function logJiraDebug(message: string, details: Record<string, unknown>): void {
+  if (process.env.NODE_ENV === "production") {
+    return;
+  }
   console.info("[jira]", message, details);
 }
 
@@ -602,6 +642,7 @@ async function fetchAllAssignedOpenIssues({
     filterOptions: deriveFilterOptions(allIssuesResult.issues),
     isLast: true,
     page: 1,
+    totalCount: allIssuesResult.issues.length,
   };
 }
 
@@ -743,6 +784,7 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
   const jql = buildAssigneeOpenJql({
     filters: listParams.filters,
     sort: listParams.sort,
+    activeSprintsOnly: listParams.activeSprintsOnly,
   });
 
   logJiraDebug("client-side search request", {
@@ -769,7 +811,7 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
       compareIssues(a, b, listParams.sort.field, listParams.sort.direction),
     );
 
-  const { pageIssues, isLast, nextPageToken } = paginateIssues(
+  const { pageIssues, isLast, nextPageToken, totalCount } = paginateIssues(
     filtered,
     listParams.page,
   );
@@ -804,7 +846,51 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
     nextPageToken,
     isLast,
     page: listParams.page,
+    totalCount,
   };
+}
+
+async function fetchJiraApproximateCount({
+  siteUrl,
+  email,
+  apiToken,
+  jql,
+  fetchFn = fetch,
+}: {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  jql: string;
+  fetchFn?: typeof fetch;
+}): Promise<number | null> {
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  const auth = Buffer.from(`${email}:${apiToken}`).toString("base64");
+  const countUrl = `${baseUrl}/rest/api/3/search/approximate-count`;
+
+  try {
+    const response = await fetchFn(countUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ jql }),
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = (await response.json()) as { count?: number };
+    if (typeof data.count !== "number" || !Number.isFinite(data.count)) {
+      return null;
+    }
+
+    return Math.max(0, Math.floor(data.count));
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchAssignedOpenIssues({
@@ -829,6 +915,7 @@ export async function fetchAssignedOpenIssues({
     filters: listParams.filters,
     search: listParams.search,
     sort: listParams.sort,
+    activeSprintsOnly: listParams.activeSprintsOnly,
   });
 
   logJiraDebug("search request", {
@@ -859,12 +946,24 @@ export async function fetchAssignedOpenIssues({
     }
 
     if (pageResult.data.isLast || !pageResult.data.nextPageToken) {
+      const visibleCount = 0;
+      const isLast = true;
+      const totalCount =
+        (await fetchJiraApproximateCount({
+          siteUrl,
+          email,
+          apiToken,
+          jql,
+          fetchFn,
+        })) ?? estimateJiraTotalCount(listParams.page, visibleCount, isLast);
+
       return {
         ok: true,
         issues: [],
         filterOptions: { projects: [], priorities: [], statuses: [] },
-        isLast: true,
+        isLast,
         page: listParams.page,
+        totalCount,
       };
     }
 
@@ -898,12 +997,24 @@ export async function fetchAssignedOpenIssues({
     keys: (data.issues ?? []).map((issue) => issue.key),
   });
 
+  const issues = mapJiraSearchResponse(data, baseUrl);
+  const isLast = data.isLast ?? !data.nextPageToken;
+  const totalCount =
+    (await fetchJiraApproximateCount({
+      siteUrl,
+      email,
+      apiToken,
+      jql,
+      fetchFn,
+    })) ?? estimateJiraTotalCount(listParams.page, issues.length, isLast);
+
   return {
     ok: true,
-    issues: mapJiraSearchResponse(data, baseUrl),
+    issues,
     filterOptions,
     nextPageToken: data.nextPageToken,
-    isLast: data.isLast ?? !data.nextPageToken,
+    isLast,
     page: listParams.page,
+    totalCount,
   };
 }
