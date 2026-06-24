@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useJiraListNavigation } from "@/app/components/jira-list-frame";
+import { useJiraListNavigation, useJiraListCounts } from "@/app/components/jira-list-frame";
 import {
-  computeJiraTotalPages,
   JIRA_PARAM_SEARCH,
   type JiraListParams,
   type JiraSortDirection,
@@ -14,10 +13,7 @@ import type { JiraFilterOptions } from "@/lib/jira";
 type JiraListToolbarProps = {
   listParams: JiraListParams;
   filterOptions: JiraFilterOptions;
-  page: number;
-  hasNextPage: boolean;
   totalCount: number;
-  visibleCount: number;
 };
 
 const controlClassName =
@@ -26,14 +22,11 @@ const controlClassName =
 export function JiraListToolbar({
   listParams,
   filterOptions,
-  page,
-  hasNextPage,
   totalCount,
-  visibleCount,
 }: JiraListToolbarProps) {
   const { navigate, isPending } = useJiraListNavigation();
+  const { visibleCount } = useJiraListCounts();
   const [searchDraft, setSearchDraft] = useState(listParams.search);
-  const totalPages = computeJiraTotalPages(totalCount);
 
   useEffect(() => {
     setSearchDraft(listParams.search);
@@ -41,7 +34,7 @@ export function JiraListToolbar({
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    navigate({ search: searchDraft.trim(), page: 1, pageToken: null });
+    navigate({ search: searchDraft.trim() });
   }
 
   return (
@@ -77,8 +70,6 @@ export function JiraListToolbar({
           onChange={(event) =>
             navigate({
               activeSprintsOnly: event.target.checked,
-              page: 1,
-              pageToken: null,
             })
           }
           className="size-4 rounded border border-input"
@@ -97,8 +88,6 @@ export function JiraListToolbar({
             onChange={(event) =>
               navigate({
                 project: event.target.value,
-                page: 1,
-                pageToken: null,
               })
             }
           >
@@ -121,8 +110,6 @@ export function JiraListToolbar({
             onChange={(event) =>
               navigate({
                 priority: event.target.value,
-                page: 1,
-                pageToken: null,
               })
             }
           >
@@ -145,8 +132,6 @@ export function JiraListToolbar({
             onChange={(event) =>
               navigate({
                 status: event.target.value,
-                page: 1,
-                pageToken: null,
               })
             }
           >
@@ -169,8 +154,6 @@ export function JiraListToolbar({
             onChange={(event) =>
               navigate({
                 sortField: event.target.value as JiraSortField,
-                page: 1,
-                pageToken: null,
               })
             }
           >
@@ -190,8 +173,6 @@ export function JiraListToolbar({
             onChange={(event) =>
               navigate({
                 sortOrder: event.target.value as JiraSortDirection,
-                page: 1,
-                pageToken: null,
               })
             }
           >
@@ -201,54 +182,20 @@ export function JiraListToolbar({
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <p>
-            {totalCount} {totalCount === 1 ? "ticket" : "tickets"} · {visibleCount}{" "}
-            visible · {totalPages} {totalPages === 1 ? "page" : "pages"}
+      <div className="text-sm text-muted-foreground">
+        <p>
+          {totalCount} {totalCount === 1 ? "ticket" : "tickets"} · {visibleCount}{" "}
+          visible
+        </p>
+        {isPending ? (
+          <p className="mt-1 flex items-center gap-2 text-foreground" role="status">
+            <span
+              className="inline-block size-3.5 animate-spin rounded-full border-2 border-muted-foreground border-t-primary"
+              aria-hidden="true"
+            />
+            Loading…
           </p>
-          <p>
-            Page {page}
-            {totalPages > 0 ? ` of ${totalPages}` : ""}
-          </p>
-          {isPending ? (
-            <p className="flex items-center gap-2 text-foreground" role="status">
-              <span
-                className="inline-block size-3.5 animate-spin rounded-full border-2 border-muted-foreground border-t-primary"
-                aria-hidden="true"
-              />
-              Loading…
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={isPending || page <= 1}
-            onClick={() =>
-              navigate({
-                page: Math.max(1, page - 1),
-                pageToken: null,
-              })
-            }
-            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] border border-border px-4 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            disabled={isPending || !hasNextPage}
-            onClick={() =>
-              navigate({
-                page: page + 1,
-                pageToken: null,
-              })
-            }
-            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] border border-border px-4 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
+        ) : null}
       </div>
     </div>
   );

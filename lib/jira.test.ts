@@ -11,7 +11,7 @@ import {
   sanitizeJqlLiteral,
   sanitizeJqlSearchTerm,
 } from "@/lib/jira";
-import { computeJiraTotalPages, parseJiraListParams } from "@/lib/jira-list-params";
+import { parseJiraListParams } from "@/lib/jira-list-params";
 
 describe("needsClientSideJiraSearch", () => {
   it("requires client-side matching for short terms and lucene specials", () => {
@@ -199,11 +199,9 @@ describe("isE2eJiraMockRequest", () => {
   });
 });
 
-describe("computeJiraTotalPages", () => {
-  it("returns zero for empty lists and ceil for partial pages", () => {
-    expect(computeJiraTotalPages(0)).toBe(0);
-    expect(computeJiraTotalPages(25)).toBe(1);
-    expect(computeJiraTotalPages(26)).toBe(2);
+describe("parseJiraListParams", () => {
+  it("ignores legacy page params and always starts at page one", () => {
+    expect(parseJiraListParams({ jiraPage: "2" }).page).toBe(1);
   });
 });
 
@@ -259,7 +257,7 @@ describe("fetchE2eJiraFixture", () => {
 
     const pageTwo = fetchE2eJiraFixture(
       "https://example.atlassian.net",
-      parseJiraListParams({ jiraPage: "2" }),
+      { ...parseJiraListParams({}), page: 2 },
     );
 
     expect(pageTwo.ok).toBe(true);

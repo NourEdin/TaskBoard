@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { JiraIssueRow } from "@/app/components/jira-issue-row";
+import { JiraIcon } from "@/app/components/jira-icon";
+import { JiraIssueList } from "@/app/components/jira-issue-list";
 import { JiraListFrame } from "@/app/components/jira-list-frame";
 import { JiraListToolbar } from "@/app/components/jira-list-toolbar";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/lib/jira";
 import { getCredential } from "@/lib/integration-credentials";
 import {
+  buildJiraListQuery,
   hasActiveJiraListFilters,
   parseJiraListParams,
 } from "@/lib/jira-list-params";
@@ -28,8 +30,10 @@ export async function JiraSection({
   searchParams,
 }: JiraSectionProps) {
   const listParams = parseJiraListParams(searchParams);
+  const listKey = buildJiraListQuery(listParams).replace(/^\?/, "") || "default";
   let body: React.ReactNode;
   let toolbar: React.ReactNode = null;
+  let initialVisibleCount = 0;
 
   try {
     const apiToken = await getCredential(userId, "jira");
@@ -84,13 +88,12 @@ export async function JiraSection({
             <JiraListToolbar
               listParams={listParams}
               filterOptions={result.filterOptions}
-              page={result.page}
-              hasNextPage={!result.isLast}
               totalCount={result.totalCount}
-              visibleCount={result.issues.length}
             />
           );
         }
+
+        initialVisibleCount = result.issues.length;
 
         if (result.issues.length === 0) {
           body = (
@@ -102,11 +105,13 @@ export async function JiraSection({
           );
         } else {
           body = (
-            <ul>
-              {result.issues.map((issue) => (
-                <JiraIssueRow key={issue.key} issue={issue} />
-              ))}
-            </ul>
+            <JiraIssueList
+              key={listKey}
+              initialIssues={result.issues}
+              listParams={listParams}
+              initialPage={result.page}
+              initialIsLast={result.isLast}
+            />
           );
         }
       }
@@ -123,11 +128,15 @@ export async function JiraSection({
     <section aria-labelledby="jira-heading">
       <h2
         id="jira-heading"
-        className="font-display text-xl font-semibold tracking-tight sm:text-2xl"
+        className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight sm:text-2xl"
       >
+        <JiraIcon className="size-6 shrink-0" />
         Jira
       </h2>
-      <JiraListFrame listParams={listParams}>
+      <JiraListFrame
+        listParams={listParams}
+        initialVisibleCount={initialVisibleCount}
+      >
         {toolbar}
         {body}
       </JiraListFrame>

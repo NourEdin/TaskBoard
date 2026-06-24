@@ -48,8 +48,8 @@ docker compose -f docker-compose.yml up --build
 
 1. Open **http://localhost:3000** — unauthenticated visitors are redirected to `/login`.
 2. **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part.
-3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Focus** placeholder section, an **Inbox** section with your personal todo list, and a **Jira** section below.
-4. **Add todos** in the Inbox section; toggle complete, edit the title inline, or delete rows.
+3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Top Priority** placeholder section, a **My Checklist** section with your personal todo list, and a **Jira** section below.
+4. **Add todos** in the My Checklist section; toggle complete, edit the title inline, or delete rows.
 5. Open the **profile dropdown** (signed-in label in the top nav) → **Integrations** to save your Jira API token. The Jira site URL comes from `JIRA_SITE_URL` (ops-configured); auth uses your Task Board login email plus the token.
 6. Reload `/` — assigned open Jira issues appear in the Jira section (fetched on page load).
 7. **Sign out** from the profile dropdown clears the session and returns to `/login`.

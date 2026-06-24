@@ -1,20 +1,11 @@
 export const JIRA_PAGE_SIZE = 25;
 
-export function computeJiraTotalPages(totalCount: number): number {
-  if (totalCount <= 0) {
-    return 0;
-  }
-  return Math.ceil(totalCount / JIRA_PAGE_SIZE);
-}
-
 export const JIRA_PARAM_SEARCH = "jiraSearch";
 export const JIRA_PARAM_PROJECT = "jiraProject";
 export const JIRA_PARAM_PRIORITY = "jiraPriority";
 export const JIRA_PARAM_STATUS = "jiraStatus";
 export const JIRA_PARAM_SORT = "jiraSort";
 export const JIRA_PARAM_ORDER = "jiraOrder";
-export const JIRA_PARAM_PAGE = "jiraPage";
-export const JIRA_PARAM_PAGE_TOKEN = "jiraPageToken";
 export const JIRA_PARAM_ACTIVE_SPRINTS = "jiraActiveSprints";
 
 export type JiraSortField = "project" | "priority" | "status";
@@ -31,7 +22,6 @@ export type JiraListParams = {
   filters: JiraListFilters;
   sort: { field: JiraSortField; direction: JiraSortDirection };
   page: number;
-  pageToken?: string;
   activeSprintsOnly: boolean;
 };
 
@@ -45,17 +35,6 @@ function firstValue(
     return value[0];
   }
   return value;
-}
-
-function parsePositiveInt(value: string | undefined): number {
-  if (!value) {
-    return 1;
-  }
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isFinite(parsed) || parsed < 1) {
-    return 1;
-  }
-  return parsed;
 }
 
 export function parseJiraListParams(
@@ -77,7 +56,6 @@ export function parseJiraListParams(
   const priority = firstValue(searchParams[JIRA_PARAM_PRIORITY])?.trim();
   const status = firstValue(searchParams[JIRA_PARAM_STATUS])?.trim();
   const search = firstValue(searchParams[JIRA_PARAM_SEARCH])?.trim() ?? "";
-  const pageToken = firstValue(searchParams[JIRA_PARAM_PAGE_TOKEN])?.trim();
   const activeSprintsOnly =
     firstValue(searchParams[JIRA_PARAM_ACTIVE_SPRINTS]) === "1";
 
@@ -89,8 +67,7 @@ export function parseJiraListParams(
       status: status || undefined,
     },
     sort: { field, direction },
-    page: parsePositiveInt(firstValue(searchParams[JIRA_PARAM_PAGE])),
-    pageToken: pageToken || undefined,
+    page: 1,
     activeSprintsOnly,
   };
 }
@@ -101,9 +78,7 @@ export function hasActiveJiraListFilters(params: JiraListParams): boolean {
       params.filters.project ||
       params.filters.priority ||
       params.filters.status ||
-      params.activeSprintsOnly ||
-      params.page > 1 ||
-      params.pageToken,
+      params.activeSprintsOnly,
   );
 }
 
@@ -116,8 +91,6 @@ export function buildJiraListQuery(
     status: string;
     sortField: JiraSortField;
     sortOrder: JiraSortDirection;
-    page: number;
-    pageToken: string | null;
     activeSprintsOnly: boolean;
   }> = {},
 ): string {
@@ -129,11 +102,6 @@ export function buildJiraListQuery(
   const status = overrides.status ?? params.filters.status ?? "";
   const sortField = overrides.sortField ?? params.sort.field;
   const sortOrder = overrides.sortOrder ?? params.sort.direction;
-  const page = overrides.page ?? params.page;
-  const pageToken =
-    overrides.pageToken === null
-      ? undefined
-      : (overrides.pageToken ?? params.pageToken);
   const activeSprintsOnly =
     overrides.activeSprintsOnly ?? params.activeSprintsOnly;
 
@@ -154,12 +122,6 @@ export function buildJiraListQuery(
   }
   if (sortOrder !== "asc") {
     query.set(JIRA_PARAM_ORDER, sortOrder);
-  }
-  if (page > 1) {
-    query.set(JIRA_PARAM_PAGE, String(page));
-  }
-  if (pageToken) {
-    query.set(JIRA_PARAM_PAGE_TOKEN, pageToken);
   }
   if (activeSprintsOnly) {
     query.set(JIRA_PARAM_ACTIVE_SPRINTS, "1");
