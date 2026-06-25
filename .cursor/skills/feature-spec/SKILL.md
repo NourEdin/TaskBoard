@@ -35,6 +35,7 @@ Copy this checklist and track progress:
 - [ ] Step 3: Clarify with user (required before branch + specs)
 - [ ] Step 4: Create branch
 - [ ] Step 5: Write spec files
+- [ ] Step 5.5: Review specs (subagent — phase-spec-review)
 - [ ] Step 6: Summarize (no commit unless asked)
 ```
 
@@ -129,12 +130,30 @@ Cross-link: each file references the other two; all three link to `../mission.md
 2. In `validation.md`, add a **Security checks** table — phase-specific rows the **phase-security-check** subagent runs after implementation. Start from [security-baseline.md](../../specs/security-baseline.md); add rows only for new attack surface (auth, CRUD, integrations, OAuth, etc.).
 3. In `plan.md`, the final smoke group must include: `- [ ] Run **phase-security-check** subagent; resolve Critical/Warning findings before merge.`
 
+### Step 5.5: Review specs (subagent)
+
+After Step 5, launch a **generalPurpose** subagent via the Task tool. The subagent runs the **phase-spec-review** skill — do not inline the review in the parent agent.
+
+**Subagent prompt must include:**
+
+1. Instruction to read and follow [.cursor/skills/phase-spec-review/SKILL.md](../phase-spec-review/SKILL.md) and [checklist.md](../phase-spec-review/checklist.md).
+2. Spec directory path (e.g. `specs/YYYY-MM-DD-short-name/`).
+3. Phase number and name, spec branch, and implementation branch.
+4. Use **AskQuestion** for any blocker or material warning that needs a user decision — batch one round.
+5. After user answers, patch the three spec files to resolve findings; re-check cross-file consistency.
+6. Return: findings fixed, questions asked, remaining TBDs, ready/not-ready for implementation.
+
+**Parent agent:** Wait for the subagent to finish. If the subagent could not reach the user (AskQuestion unavailable), surface its findings and run Step 5.5 clarifications in the parent thread before Step 6.
+
+Do **not** commit in this step.
+
 ### Step 6: Summarize
 
 Report:
 
 - Phase specced and **spec branch** name (`phase-N-short-name-spec`)
 - Path to the new spec directory
+- **Review outcome** from Step 5.5 — issues fixed, questions resolved, remaining TBDs, ready for implementation
 - Open decisions captured in `requirements.md`
 - Reminder that specs are uncommitted unless the user asks to commit
 - Reminder: after implementation, run the **phase-security-check** subagent before merge
@@ -148,9 +167,11 @@ Do **not** commit unless the user explicitly asks.
 - Do not invent scope, decisions, or validation criteria beyond roadmap + **confirmed** user answers
 - Do not skip Step 3 clarifying questions for a new phase unless explicitly waived
 - Do not create the branch (Step 4) or write specs (Step 5) before Step 3 is complete
+- Do not skip Step 5.5 spec review subagent unless the user explicitly waives it
 
 ## Additional resources
 
+- Spec review workflow: [phase-spec-review/SKILL.md](../phase-spec-review/SKILL.md)
 - Full file templates: [reference.md](reference.md)
 - Canonical `plan.md`: [specs/2026-06-22-auth/plan.md](../../specs/2026-06-22-auth/plan.md)
 - Earlier phase specs: [specs/2026-06-22-scaffold/](../../specs/2026-06-22-scaffold/)
