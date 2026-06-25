@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { logoutAction } from "@/app/actions/auth";
 
@@ -60,6 +60,14 @@ export function ProfileDropdown({ userLabel }: ProfileDropdownProps) {
           role="menu"
           className="absolute right-0 z-20 mt-1 min-w-[12rem] overflow-hidden rounded-[var(--radius)] border border-border bg-popover py-1 shadow-lg"
         >
+          <Link
+            href="/settings/customization"
+            role="menuitem"
+            className="flex min-h-11 items-center px-4 text-sm text-foreground transition-colors hover:bg-muted"
+            onClick={() => setOpen(false)}
+          >
+            Customization
+          </Link>
           <Link
             href="/settings/integrations"
             role="menuitem"

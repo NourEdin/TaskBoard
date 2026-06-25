@@ -13,7 +13,21 @@ export type JiraIssue = {
   status: string;
   priority: string;
   url: string;
+  updated: string;
 };
+
+export type FocusRule = "in_progress" | "stale_waiting";
+
+export type FocusJiraIssue = JiraIssue & { rule: FocusRule };
+
+export type WaitingColumnSelection = {
+  projectKey: string;
+  statusName: string;
+};
+
+export type FocusFetchResult =
+  | { ok: true; issues: FocusJiraIssue[] }
+  | { ok: false; error: string };
 
 export type JiraFilterOptions = {
   projects: string[];
@@ -40,6 +54,7 @@ type JiraSearchIssue = {
     status?: { name?: string };
     priority?: { name?: string };
     project?: { key?: string; name?: string };
+    updated?: string;
   };
 };
 
@@ -157,6 +172,161 @@ export function buildAssigneeOpenJql(options?: {
   return jql;
 }
 
+const DEFAULT_STALE_REVIEW_DAYS = 3;
+
+export function getStaleReviewDays(): number {
+  const raw = process.env.STALE_REVIEW_DAYS?.trim();
+  if (raw) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.floor(parsed);
+    }
+  }
+  return DEFAULT_STALE_REVIEW_DAYS;
+}
+
+export function buildInProgressFocusJql(
+  waitingColumns: WaitingColumnSelection[] = [],
+): string {
+  if (waitingColumns.length === 0) {
+    return `${buildAssigneeOpenJql()} AND statusCategory = "In Progress" ORDER BY updated DESC`;
+  }
+
+  const waitingClause = buildWaitingColumnProjectClauses(waitingColumns);
+  // Once review columns are configured, treat only the literal "In Progress"
+  // status as active dev work. Other statusCategory=In Progress states such as
+  // "Ready for testing" are surfaced only via the stale waiting-column query
+  // when that column is selected.
+  const base = `${buildAssigneeOpenJql()} AND status = "In Progress"`;
+  if (!waitingClause) {
+    return `${base} ORDER BY updated DESC`;
+  }
+
+  return `${base} AND NOT (${waitingClause}) ORDER BY updated DESC`;
+}
+
+export function buildWaitingColumnProjectClauses(
+  waitingColumns: WaitingColumnSelection[],
+): string | null {
+  const byProject = new Map<string, string[]>();
+
+  for (const column of waitingColumns) {
+    const projectKey = sanitizeJqlLiteral(column.projectKey);
+    const statusName = sanitizeJqlLiteral(column.statusName);
+    if (!projectKey || !statusName) {
+      continue;
+    }
+
+    const statuses = byProject.get(projectKey) ?? [];
+    if (!statuses.includes(statusName)) {
+      statuses.push(statusName);
+      byProject.set(projectKey, statuses);
+    }
+  }
+
+  if (byProject.size === 0) {
+    return null;
+  }
+
+  return [...byProject.entries()]
+    .map(([projectKey, statuses]) => {
+      const statusClause =
+        statuses.length === 1
+          ? `status = "${statuses[0]}"`
+          : `status IN (${statuses.map((status) => `"${status}"`).join(", ")})`;
+      return `(project = "${projectKey}" AND ${statusClause})`;
+    })
+    .join(" OR ");
+}
+
+export function issueMatchesWaitingColumn(
+  issue: Pick<JiraIssue, "project" | "status">,
+  waitingColumns: WaitingColumnSelection[],
+): boolean {
+  return waitingColumns.some(
+    (column) =>
+      column.projectKey === issue.project &&
+      column.statusName === issue.status,
+  );
+}
+
+export function isIssueStaleByUpdated(
+  updated: string,
+  staleDays: number,
+  now: Date = new Date(),
+): boolean {
+  if (!updated) {
+    return false;
+  }
+
+  const updatedAt = new Date(updated);
+  if (Number.isNaN(updatedAt.getTime())) {
+    return false;
+  }
+
+  const cutoff = new Date(now);
+  cutoff.setDate(cutoff.getDate() - staleDays);
+  return updatedAt <= cutoff;
+}
+
+export function filterStaleWaitingIssues(
+  issues: JiraIssue[],
+  waitingColumns: WaitingColumnSelection[],
+  staleDays: number,
+  now: Date = new Date(),
+): JiraIssue[] {
+  return issues.filter(
+    (issue) =>
+      issueMatchesWaitingColumn(issue, waitingColumns) &&
+      isIssueStaleByUpdated(issue.updated, staleDays, now),
+  );
+}
+
+export function buildStaleWaitingFocusJql(
+  waitingColumns: WaitingColumnSelection[],
+  staleDays: number,
+): string | null {
+  if (waitingColumns.length === 0 || staleDays <= 0) {
+    return null;
+  }
+
+  const projectClauses = buildWaitingColumnProjectClauses(waitingColumns);
+  if (!projectClauses) {
+    return null;
+  }
+
+  return `${buildAssigneeOpenJql()} AND (${projectClauses}) AND updated <= -${staleDays}d ORDER BY updated DESC`;
+}
+
+function compareFocusIssues(a: FocusJiraIssue, b: FocusJiraIssue): number {
+  const ruleOrder = (rule: FocusRule) => (rule === "in_progress" ? 0 : 1);
+  const ruleDiff = ruleOrder(a.rule) - ruleOrder(b.rule);
+  if (ruleDiff !== 0) {
+    return ruleDiff;
+  }
+
+  return new Date(b.updated).getTime() - new Date(a.updated).getTime();
+}
+
+export function mergeFocusIssues(
+  inProgressIssues: JiraIssue[],
+  staleIssues: JiraIssue[],
+): FocusJiraIssue[] {
+  const byKey = new Map<string, FocusJiraIssue>();
+
+  for (const issue of inProgressIssues) {
+    byKey.set(issue.key, { ...issue, rule: "in_progress" });
+  }
+
+  for (const issue of staleIssues) {
+    if (!byKey.has(issue.key)) {
+      byKey.set(issue.key, { ...issue, rule: "stale_waiting" });
+    }
+  }
+
+  return [...byKey.values()].sort(compareFocusIssues);
+}
+
 export function mapJiraSearchResponse(
   data: JiraSearchResponse,
   siteUrl: string,
@@ -174,6 +344,7 @@ export function mapJiraSearchResponse(
     status: issue.fields.status?.name ?? "Unknown",
     priority: issue.fields.priority?.name ?? "None",
     url: `${baseUrl}/browse/${issue.key}`,
+    updated: issue.fields.updated ?? "",
   }));
 }
 
@@ -202,6 +373,9 @@ export function getJiraSiteUrl(): string | null {
 
 /** Playwright E2E sends this header; ignored in production. */
 export const E2E_JIRA_MOCK_HEADER = "x-playwright-jira-mock";
+
+/** When sent with the Jira mock header, snooze actions use a past expiry (E2E only). */
+export const E2E_SNOOZE_PAST_HEADER = "x-playwright-snooze-past";
 
 const E2E_JIRA_SEARCH_FIXTURE: JiraSearchResponse = {
   isLast: true,
@@ -565,6 +739,78 @@ function estimateJiraTotalCount(
   return page * JIRA_PAGE_SIZE;
 }
 
+const E2E_FOCUS_UPDATED_BY_KEY: Record<string, string> = {
+  "RTG-42": "2026-06-25T10:00:00.000Z",
+  "RTG-101": "2026-06-09T08:00:00.000Z",
+  "OPS-10": "2026-06-24T09:00:00.000Z",
+  "WEB-5": "2026-06-10T08:00:00.000Z",
+  "RTG-102": "2026-06-09T08:00:00.000Z",
+};
+
+function enrichE2eFocusIssues(issues: JiraIssue[]): JiraIssue[] {
+  return issues.map((issue) => ({
+    ...issue,
+    updated:
+      E2E_FOCUS_UPDATED_BY_KEY[issue.key] ?? "2026-06-20T12:00:00.000Z",
+  }));
+}
+
+function isE2eInProgressIssue(
+  issue: JiraIssue,
+  waitingColumns: WaitingColumnSelection[],
+): boolean {
+  return (
+    issue.status === "In Progress" &&
+    !issueMatchesWaitingColumn(issue, waitingColumns)
+  );
+}
+
+function isE2eStaleWaitingIssue(
+  issue: JiraIssue,
+  waitingColumns: WaitingColumnSelection[],
+  staleDays: number,
+  now: Date = new Date(),
+): boolean {
+  const isWaitingColumn = waitingColumns.some(
+    (column) =>
+      column.projectKey === issue.project &&
+      column.statusName === issue.status,
+  );
+  if (!isWaitingColumn) {
+    return false;
+  }
+
+  const updatedAt = new Date(issue.updated);
+  if (Number.isNaN(updatedAt.getTime())) {
+    return false;
+  }
+
+  const cutoff = new Date(now);
+  cutoff.setDate(cutoff.getDate() - staleDays);
+  return updatedAt <= cutoff;
+}
+
+export function fetchE2eFocusFixture(
+  siteUrl: string,
+  waitingColumns: WaitingColumnSelection[],
+  staleDays: number = getStaleReviewDays(),
+): FocusFetchResult {
+  const allIssues = enrichE2eFocusIssues(
+    mapJiraSearchResponse(E2E_JIRA_SEARCH_FIXTURE, siteUrl),
+  );
+  const inProgressIssues = allIssues.filter((issue) =>
+    isE2eInProgressIssue(issue, waitingColumns),
+  );
+  const staleIssues = allIssues.filter((issue) =>
+    isE2eStaleWaitingIssue(issue, waitingColumns, staleDays),
+  );
+
+  return {
+    ok: true,
+    issues: mergeFocusIssues(inProgressIssues, staleIssues),
+  };
+}
+
 export function fetchE2eJiraFixture(
   siteUrl: string,
   listParams: JiraListParams,
@@ -679,7 +925,7 @@ async function fetchJiraSearchPage({
       },
       body: JSON.stringify({
         jql,
-        fields: ["summary", "status", "priority", "project"],
+        fields: ["summary", "status", "priority", "project", "updated"],
         maxResults: JIRA_PAGE_SIZE,
         ...(nextPageToken ? { nextPageToken } : {}),
       }),
@@ -1016,5 +1262,110 @@ export async function fetchAssignedOpenIssues({
     isLast,
     page: listParams.page,
     totalCount,
+  };
+}
+
+type FetchFocusJiraIssuesParams = {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  waitingColumns: WaitingColumnSelection[];
+  staleDays?: number;
+  fetchFn?: typeof fetch;
+};
+
+export async function fetchFocusJiraIssues({
+  siteUrl,
+  email,
+  apiToken,
+  waitingColumns,
+  staleDays = getStaleReviewDays(),
+  fetchFn = fetch,
+}: FetchFocusJiraIssuesParams): Promise<FocusFetchResult> {
+  const inProgressResult = await fetchAllIssuesForJql({
+    siteUrl,
+    email,
+    apiToken,
+    jql: buildInProgressFocusJql(waitingColumns),
+    fetchFn,
+  });
+
+  if (!inProgressResult.ok) {
+    return { ok: false, error: inProgressResult.error };
+  }
+
+  const staleJql = buildStaleWaitingFocusJql(waitingColumns, staleDays);
+  let staleIssues: JiraIssue[] = [];
+
+  if (staleJql) {
+    const staleResult = await fetchAllIssuesForJql({
+      siteUrl,
+      email,
+      apiToken,
+      jql: staleJql,
+      fetchFn,
+    });
+
+    if (!staleResult.ok) {
+      return { ok: false, error: staleResult.error };
+    }
+
+    staleIssues = filterStaleWaitingIssues(
+      staleResult.issues,
+      waitingColumns,
+      staleDays,
+    );
+  }
+
+  return {
+    ok: true,
+    issues: mergeFocusIssues(inProgressResult.issues, staleIssues),
+  };
+}
+
+export type AssignedOpenProject = {
+  projectKey: string;
+  projectName: string;
+};
+
+export type AssignedOpenProjectsResult =
+  | { ok: true; projects: AssignedOpenProject[] }
+  | { ok: false; error: string };
+
+export async function fetchAssignedOpenProjects({
+  siteUrl,
+  email,
+  apiToken,
+  fetchFn = fetch,
+}: {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  fetchFn?: typeof fetch;
+}): Promise<AssignedOpenProjectsResult> {
+  const result = await fetchAllIssuesForJql({
+    siteUrl,
+    email,
+    apiToken,
+    jql: buildAssigneeOpenJql(),
+    fetchFn,
+  });
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  const byKey = new Map<string, string>();
+  for (const issue of result.issues) {
+    if (!byKey.has(issue.project)) {
+      byKey.set(issue.project, issue.project);
+    }
+  }
+
+  return {
+    ok: true,
+    projects: [...byKey.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([projectKey, projectName]) => ({ projectKey, projectName })),
   };
 }

@@ -10,7 +10,7 @@ See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [r
 
 Phase 5 turns the **Top Priority** placeholder into a working **Focus view v1** for Jira. The app fetches two rule-driven Jira sets via **dedicated JQL** (separate from the inbox pagination fetch): tickets **in progress** (`statusCategory = "In Progress"`) and tickets in **user-configured waiting-for-review columns** that have been stale for at least **3 days** (by `updated` date). Users mark which status columns count as "waiting for review" per project on a new **`/settings/customization`** page; integration tokens stay on `/settings/integrations`.
 
-Focus rows reuse Jira row styling with **primary left-border / priority treatment** per the style guide. Items sort **in-progress first**, then **stale waiting-for-review**; within each group, most recently updated first. If a ticket matches both rules, it appears **once** under in-progress. The Jira inbox section below is **unchanged** — highlighting is Focus-only.
+Focus rows reuse Jira row styling with **primary left-border / priority treatment** per the style guide. The main Focus view splits into two labeled subsections — **My tasks** (in-progress) and **Need follow-up** (stale waiting-for-review) — inside the Top Priority card. Within each subsection, items sort by most recently updated first. If a ticket matches both rules, it appears **once** under **My tasks**. The Jira inbox section below is **unchanged** — highlighting is Focus-only.
 
 Users can **hide** or **snooze** Focus items via **icon buttons with tooltips**; hidden and snoozed items move to a **"N hidden items" tab** inside the Focus card (not a separate page section). Snooze presets: **later today (EOD)**, **tomorrow**, **next week** (browser-local timezone). Dismissals persist per user in Postgres and do not write back to Jira.
 
@@ -26,13 +26,14 @@ This satisfies the roadmap done-when: **highlight in-progress Jira + stale "wait
 - **In-progress rule** — JQL: assigned open issues where `statusCategory = "In Progress"`.
 - **Waiting-for-review rule** — JQL: assigned open issues where `status` is in the user's marked waiting columns for that issue's project **and** `updated <= -3d` (3-day constant).
 - **No waiting columns configured** — Stale-review rule returns empty; in-progress rule still runs.
-- **Overlap** — Ticket matching both rules appears only in the in-progress group.
-- **Focus sort** — In-progress group first, then stale waiting-for-review; within each group, `ORDER BY updated DESC`.
-- **Focus section UI** — Replace placeholder with real rows or appropriate empty states; section heading **Top Priority** unchanged.
+- **Overlap** — Ticket matching both rules appears only in **My tasks**.
+- **Focus subsections** — Main Focus tab shows two labeled groups inside the Top Priority card: **My tasks** (in-progress rule) above **Need follow-up** (stale waiting-for-review rule). Each subsection has its own heading; empty subsections show muted inline empty copy or are omitted when that rule has no items (implementation choice — at least one subsection must be visible when any Focus items exist).
+- **Focus sort** — **My tasks** first, then **Need follow-up**; within each subsection, `ORDER BY updated DESC`.
+- **Focus section UI** — Replace placeholder with real rows or appropriate empty states; outer section heading **Top Priority** unchanged.
 - **Focus row** — Jira badge, key, summary, status, priority, link to Jira; primary left-border / priority styling; hide + snooze icon buttons with accessible tooltips (`aria-label`).
 - **Hide / snooze** — Per-user persistence; filter dismissed items before render; items remain in Jira inbox list.
 - **Snooze presets** — Later today (end of local calendar day), tomorrow (start of next local day), next week (start of same weekday + 7 days, local).
-- **Backlog tab** — Inside Focus card: tab label **"N hidden items"** (N = count of active hide + snooze); shows hidden/snoozed rows with restore/unsnooze actions and snooze-until when applicable.
+- **Backlog tab** — Inside Focus card: tab label **"N hidden items"** (N = count of active hide + snooze); main tab remains **Top Priority** and shows **My tasks** + **Need follow-up** subsections. Hidden tab shows hidden/snoozed rows with restore/unsnooze actions and snooze-until when applicable.
 - **Customization settings** — New `/settings/customization` page: list Jira projects the user has access to; for each project, list workflow **status columns**; checkboxes to mark columns as **waiting for review**; save per user.
 - **Settings navigation** — Profile dropdown links to **Customization** (`/settings/customization`) in addition to **Integrations**; integrations page remains API tokens only.
 - **Prisma models** — `JiraWaitingColumn` (or equivalent): per-user project + status name; `FocusDismissal`: per-user `source` + `externalId`, `kind` (hide | snooze), optional `snoozeUntil`.
@@ -79,8 +80,9 @@ This satisfies the roadmap done-when: **highlight in-progress Jira + stale "wait
 | Stale age field | **Issue `updated` date** | User choice; simpler v1 |
 | Focus content | **Jira only** (in-progress + stale waiting-for-review) | User choice |
 | Inbox highlighting | **Focus section only** | User choice |
-| Overlap | **In-progress wins** — single row in in-progress group | User choice |
-| Focus sort | **In-progress first, then stale; `updated DESC` within groups** | User choice |
+| Overlap | **In-progress wins** — single row under **My tasks** | User choice |
+| Focus subsections | **My tasks** (in-progress) + **Need follow-up** (stale waiting-for-review) inside Top Priority card | User choice |
+| Focus sort | **My tasks** first, then **Need follow-up**; `updated DESC` within each subsection | User choice |
 | Focus fetch | **Dedicated JQL queries** separate from inbox pagination | User choice |
 | Hide / snooze | **In Phase 5 scope** | User choice |
 | Hide/snooze UX | **Icon buttons with tooltips** (not text labels) | User choice |
@@ -99,12 +101,12 @@ This satisfies the roadmap done-when: **highlight in-progress Jira + stale "wait
 - Stale helper: issue `updated` older than threshold → stale; newer → not stale.
 - Dismissal filter: hide removes item; snooze with future `snoozeUntil` removes; expired snooze returns item.
 - Snooze preset helpers: EOD today, tomorrow, next week produce expected UTC instants for a fixed timezone input.
-- Overlap: issue in both sets classified as in-progress only for Focus assembly.
+- Overlap: issue in both sets classified as in-progress only; rendered under **My tasks**.
 
 ### E2E (Playwright)
 
-- Logged-in user with mocked Jira: Focus shows in-progress issues with priority styling.
-- User saves waiting columns on `/settings/customization` (mock project statuses); stale fixture issue appears in Focus after config.
+- Logged-in user with mocked Jira: in-progress issues appear under **My tasks** with priority styling.
+- User saves waiting columns on `/settings/customization` (mock project statuses); stale fixture issue appears under **Need follow-up** after config.
 - Hide icon: item disappears from Focus main list; count on hidden tab increments; item still in Jira inbox.
 - Restore from hidden tab: item reappears in Focus.
 - Snooze icon: item hidden until expiry (test via fixture `snoozeUntil` injection or time mock hook).

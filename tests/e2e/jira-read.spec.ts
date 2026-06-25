@@ -4,6 +4,7 @@ import {
   registerUser,
   uniqueEmail,
 } from "./helpers/auth";
+import { jiraSection } from "./helpers/focus";
 import {
   connectJiraMock,
   connectJiraMockAndOpenDashboard,
@@ -29,9 +30,11 @@ test.describe("jira read", () => {
 
     await expect(page.getByRole("heading", { name: "Jira" })).toBeVisible();
     await expect(
-      page.getByText("Connect Jira to see your assigned open issues."),
+      jiraSection(page).getByText("Connect Jira to see your assigned open issues."),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Add your API token" })).toBeVisible();
+    await expect(
+      jiraSection(page).getByRole("link", { name: "Add your API token" }),
+    ).toBeVisible();
   });
 
   test("profile dropdown links to integrations", async ({ page }) => {
@@ -50,12 +53,13 @@ test.describe("jira read", () => {
 
     await connectJiraMock(page);
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "RTG-42" })).toBeVisible();
-    await expect(page.getByText("Mock assigned issue")).toBeVisible();
+    const jira = jiraSection(page);
+    await expect(jira.getByRole("link", { name: "RTG-42" })).toBeVisible();
+    await expect(jira.getByText("Mock assigned issue")).toBeVisible();
     await expect(page.getByLabel("Search Jira issues")).toBeVisible();
 
     const siteUrl = (process.env.JIRA_SITE_URL ?? "").replace(/\/$/, "");
-    const issueLink = page.getByRole("link", { name: "RTG-42" });
+    const issueLink = jira.getByRole("link", { name: "RTG-42" });
     await expect(issueLink).toHaveAttribute(
       "href",
       `${siteUrl}/browse/RTG-42`,
@@ -68,13 +72,14 @@ test.describe("jira read", () => {
     const email = uniqueEmail("jira-search");
     await registerUser(page, email);
     await connectJiraMockAndOpenDashboard(page);
+    const jira = jiraSection(page);
 
     await page.getByLabel("Search Jira issues").fill("RTG-42");
     await page.getByRole("button", { name: "Search", exact: true }).click();
 
     await expect(page).toHaveURL(/jiraSearch=RTG-42/);
-    await expect(page.getByText("RTG-42")).toBeVisible();
-    await expect(page.getByText("RTG-99")).not.toBeVisible();
+    await expect(jira.getByText("RTG-42")).toBeVisible();
+    await expect(jira.getByText("RTG-99")).not.toBeVisible();
   });
 
   test("search matches short terms and bracket prefixes in summaries", async ({
@@ -83,33 +88,35 @@ test.describe("jira read", () => {
     const email = uniqueEmail("jira-search-brackets");
     await registerUser(page, email);
     await connectJiraMockAndOpenDashboard(page);
+    const jira = jiraSection(page);
 
-    await expect(page.getByText("RTG-50")).toBeVisible();
+    await expect(jira.getByText("RTG-50")).toBeVisible();
 
     await page.getByLabel("Search Jira issues").fill("be");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/jiraSearch=be/);
-    await expect(page.getByText("RTG-50")).toBeVisible();
-    await expect(page.getByText("RTG-42")).not.toBeVisible();
+    await expect(jira.getByText("RTG-50")).toBeVisible();
+    await expect(jira.getByText("RTG-42")).not.toBeVisible();
 
     await page.getByLabel("Search Jira issues").fill("[BE]");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/jiraSearch=%5BBE%5D/);
-    await expect(page.getByText("RTG-50")).toBeVisible();
-    await expect(page.getByText("RTG-42")).not.toBeVisible();
+    await expect(jira.getByText("RTG-50")).toBeVisible();
+    await expect(jira.getByText("RTG-42")).not.toBeVisible();
   });
 
   test("active sprints filter reduces mocked list", async ({ page }) => {
     const email = uniqueEmail("jira-sprint");
     await registerUser(page, email);
     await connectJiraMockAndOpenDashboard(page);
+    const jira = jiraSection(page);
 
     await page.locator("#jira-filter-active-sprints").click();
 
     await expect(page).toHaveURL(/jiraActiveSprints=1/);
     await expect(page.locator("#jira-filter-active-sprints")).toBeChecked();
-    await expect(page.getByText("RTG-42")).toBeVisible();
-    await expect(page.getByText("RTG-99")).not.toBeVisible();
+    await expect(jira.getByText("RTG-42")).toBeVisible();
+    await expect(jira.getByText("RTG-99")).not.toBeVisible();
     await expect(page.getByText("4 tickets · 4 visible")).toBeVisible();
   });
 
@@ -117,25 +124,27 @@ test.describe("jira read", () => {
     const email = uniqueEmail("jira-filter");
     await registerUser(page, email);
     await connectJiraMockAndOpenDashboard(page);
+    const jira = jiraSection(page);
 
     await page.locator("#jira-filter-status").selectOption("In Review");
 
     await expect(page).toHaveURL(/jiraStatus=In\+Review/);
-    await expect(page.getByText("WEB-5")).toBeVisible();
-    await expect(page.getByText("RTG-42")).not.toBeVisible();
+    await expect(jira.getByText("WEB-5")).toBeVisible();
+    await expect(jira.getByText("RTG-42")).not.toBeVisible();
   });
 
   test("load more appends the next batch of mocked issues", async ({ page }) => {
     const email = uniqueEmail("jira-page");
     await registerUser(page, email);
     await connectJiraMockAndOpenDashboard(page);
+    const jira = jiraSection(page);
 
-    await expect(page.getByRole("link", { name: "OPS-10" })).toBeVisible();
+    await expect(jira.getByRole("link", { name: "OPS-10" })).toBeVisible();
     await expect(page.getByText("31 tickets · 25 visible")).toBeVisible();
     await page.getByRole("button", { name: "Load more" }).click();
 
     await expect(page.getByText("31 tickets · 31 visible")).toBeVisible();
-    await expect(page.getByRole("link", { name: "OPS-10" })).toBeVisible();
+    await expect(jira.getByRole("link", { name: "OPS-10" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Load more" })).not.toBeVisible();
   });
 
@@ -146,7 +155,7 @@ test.describe("jira read", () => {
     await registerUser(page, emailA);
     await connectJiraMock(page, "user-a-token");
     await page.goto("/");
-    await expect(page.getByText("RTG-42")).toBeVisible();
+    await expect(jiraSection(page).getByText("RTG-42")).toBeVisible();
 
     await openProfileMenu(page);
     await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -154,8 +163,8 @@ test.describe("jira read", () => {
 
     await registerUser(page, emailB);
     await expect(
-      page.getByText("Connect Jira to see your assigned open issues."),
+      jiraSection(page).getByText("Connect Jira to see your assigned open issues."),
     ).toBeVisible();
-    await expect(page.getByText("RTG-42")).not.toBeVisible();
+    await expect(jiraSection(page).getByText("RTG-42")).not.toBeVisible();
   });
 });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Nunito_Sans, Raleway } from "next/font/google";
+import { NavigationProgress } from "@/app/components/navigation-progress";
 import "./globals.css";
 
 const raleway = Raleway({
@@ -29,6 +30,7 @@ export default function RootLayout({
       <body
         className={`${raleway.variable} ${nunitoSans.variable} min-h-screen bg-background font-sans text-foreground antialiased`}
       >
+        <NavigationProgress />
         {children}
       </body>
     </html>

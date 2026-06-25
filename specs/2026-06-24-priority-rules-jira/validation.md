@@ -34,24 +34,25 @@ docker compose exec app npm run db:migrate
 | 5 | Integrations unchanged | Open `/settings/integrations` | Jira token form only; no waiting-column UI |
 | 6 | Customization — no token | User without Jira token: `/settings/customization` | Muted empty state + link to integrations |
 | 7 | Customization — project statuses | User with token + mocked or real Jira | Projects listed with status checkboxes; save persists selections |
-| 8 | Focus — in progress | Dashboard with token + in-progress assigned issue (mock or real) | Issue appears in **Top Priority** with primary priority styling |
+| 8 | Focus — in progress | Dashboard with token + in-progress assigned issue (mock or real) | Issue appears under **My tasks** in Top Priority with primary priority styling |
 | 9 | Focus — no stale before config | User with no waiting columns configured | Stale waiting issues **not** shown even if old |
-| 10 | Focus — stale after config | Mark waiting column; issue in that column with `updated` > 3 days ago | Issue appears in Focus (stale group, below in-progress) |
-| 11 | Focus — overlap | Issue in-progress AND in waiting column | Appears **once** in in-progress group only |
-| 12 | Focus sort | Multiple in-progress + stale items | In-progress group first; within groups most recently updated first |
-| 13 | Inbox unchanged | View Jira section below Focus | Matching issues listed normally — **no** Focus priority border in inbox |
-| 14 | Hide icon | Click hide on Focus row | Row leaves main Focus list; hidden tab count increases; row still in Jira inbox |
-| 15 | Hidden tab | Open **"N hidden items"** tab | Hidden/snoozed rows with restore; snooze shows until time |
-| 16 | Restore | Restore hidden item | Reappears in Focus if still rule-eligible |
-| 17 | Snooze | Snooze with preset (e.g. tomorrow) | Row hidden from main Focus until expiry |
-| 18 | Snooze expiry | After `snoozeUntil` (test hook or wait) | Item returns to Focus if still eligible |
-| 19 | No token Focus state | User without Jira token | Focus shows connect/settings prompt; My Checklist works |
-| 20 | API error handling | Invalid token or bad site URL | Focus error message; Jira inbox + My Checklist unaffected |
-| 21 | Per-user isolation | User A configures columns + dismissals; log in as User B | B does not see A's config or dismissals |
-| 22 | Unit tests | `docker compose exec app npm test` | All tests pass (JQL, stale, dismissals, snooze presets) |
-| 23 | E2E tests | `docker compose exec app npm run test:e2e` | Focus-priority spec passes with Jira mock |
-| 24 | Roadmap alignment | Compare to [roadmap Phase 5](../roadmap.md) | In-progress + stale waiting-for-review highlighted in Focus; 3-day default constant |
-| 25 | Compose still runnable | `docker compose down && docker compose up` | Stack starts; config and dismissals persist |
+| 10 | Focus — stale after config | Mark waiting column; issue in that column with `updated` > 3 days ago | Issue appears under **Need follow-up** (below **My tasks** when both have items) |
+| 11 | Focus — overlap | Issue in-progress AND in waiting column | Appears **once** under **My tasks** only |
+| 12 | Focus sort | Multiple in-progress + stale items | **My tasks** subsection above **Need follow-up**; within each subsection most recently updated first |
+| 13 | Focus — subsection labels | Dashboard with both rule types (mock or real) | **My tasks** and **Need follow-up** headings visible in Top Priority main tab |
+| 14 | Inbox unchanged | View Jira section below Focus | Matching issues listed normally — **no** Focus priority border in inbox |
+| 15 | Hide icon | Click hide on Focus row | Row leaves main Focus list; hidden tab count increases; row still in Jira inbox |
+| 16 | Hidden tab | Open **"N hidden items"** tab | Hidden/snoozed rows with restore; snooze shows until time |
+| 17 | Restore | Restore hidden item | Reappears in Focus if still rule-eligible |
+| 18 | Snooze | Snooze with preset (e.g. tomorrow) | Row hidden from main Focus until expiry |
+| 19 | Snooze expiry | After `snoozeUntil` (test hook or wait) | Item returns to Focus if still eligible |
+| 20 | No token Focus state | User without Jira token | Focus shows connect/settings prompt; My Checklist works |
+| 21 | API error handling | Invalid token or bad site URL | Focus error message; Jira inbox + My Checklist unaffected |
+| 22 | Per-user isolation | User A configures columns + dismissals; log in as User B | B does not see A's config or dismissals |
+| 23 | Unit tests | `docker compose exec app npm test` | All tests pass (JQL, stale, dismissals, snooze presets) |
+| 24 | E2E tests | `docker compose exec app npm run test:e2e` | Focus-priority spec passes with Jira mock |
+| 25 | Roadmap alignment | Compare to [roadmap Phase 5](../roadmap.md) | In-progress + stale waiting-for-review highlighted in Focus; 3-day default constant |
+| 26 | Compose still runnable | `docker compose down && docker compose up` | Stack starts; config and dismissals persist |
 
 ---
 
@@ -83,5 +84,6 @@ Phase-specific gate for **phase-security-check**; baseline in [security-baseline
 
 - Stale threshold is **3 days** via `STALE_REVIEW_DAYS` until Phase 11 per-user settings.
 - Waiting-for-review columns must be configured before stale highlighting applies — no heuristic fallback.
+- **My tasks** maps to the in-progress rule; **Need follow-up** maps to stale waiting-for-review. Overlap always lands in **My tasks**.
 - Snooze presets use **browser-local** calendar boundaries for EOD / tomorrow / next week.
 - Phase 5 does not add Kimai timer, manual refresh, or inbox row highlighting.

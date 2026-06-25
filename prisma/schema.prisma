@@ -17,6 +17,8 @@ model User {
   updatedAt    DateTime     @updatedAt @map("updated_at")
   manualTodos             ManualTodo[]
   integrationCredentials  IntegrationCredential[]
+  jiraWaitingColumns      JiraWaitingColumn[]
+  focusDismissals         FocusDismissal[]
 
   @@map("users")
 }
@@ -46,4 +48,34 @@ model ManualTodo {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("manual_todos")
+}
+
+model JiraWaitingColumn {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  projectKey String   @map("project_key")
+  statusName String   @map("status_name")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectKey, statusName])
+  @@map("jira_waiting_columns")
+}
+
+model FocusDismissal {
+  id          String    @id @default(cuid())
+  userId      String    @map("user_id")
+  source      String
+  externalId  String    @map("external_id")
+  kind        String
+  snoozeUntil DateTime? @map("snooze_until")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, source, externalId])
+  @@map("focus_dismissals")
 }

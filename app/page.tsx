@@ -24,7 +24,7 @@ export default async function Home({
   return (
     <DashboardShell
       userLabel={label}
-      focus={<FocusSection />}
+      focus={<FocusSection userId={user.id} userEmail={user.email} />}
       inbox={
         <InboxSection>
           <TodoList todos={todos} />
