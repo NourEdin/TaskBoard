@@ -201,4 +201,34 @@ test.describe("focus priority", () => {
     await page.goto("/");
     await expectFocusIssueVisible(page, "RTG-42");
   });
+
+  test("isolates waiting columns between users", async ({ page }) => {
+    const emailA = uniqueEmail("focus-waiting-a");
+    const emailB = uniqueEmail("focus-waiting-b");
+
+    await registerUser(page, emailA);
+    await connectJiraMock(page);
+    await saveWaitingColumns(page, [
+      { projectKey: "WEB", statusName: "In Review" },
+    ]);
+    await page.goto("/");
+    await expectFocusIssueVisible(page, "WEB-5");
+
+    await openProfileMenu(page);
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(page).toHaveURL("/login");
+
+    await registerUser(page, emailB);
+    await connectJiraMock(page, "user-b-token");
+    await page.goto("/settings/customization");
+    await expect(
+      page.locator('input[value="WEB|In Review"]'),
+    ).not.toBeChecked();
+
+    await page.goto("/");
+    await expectFocusIssueHidden(page, "WEB-5");
+    await expect(
+      focusSection(page).getByRole("heading", { name: "Need follow-up" }),
+    ).not.toBeVisible();
+  });
 });

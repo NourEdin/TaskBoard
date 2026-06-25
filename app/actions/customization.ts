@@ -10,6 +10,8 @@ export type CustomizationActionState = {
   success?: string;
 };
 
+const MAX_WAITING_COLUMN_SELECTIONS = 100;
+
 function parseWaitingColumnSelections(formData: FormData) {
   const selections: Array<{ projectKey: string; statusName: string }> = [];
   const rawValues = formData.getAll("waitingColumn");
@@ -53,6 +55,12 @@ export async function saveJiraWaitingColumnsAction(
   }
 
   const selections = parseWaitingColumnSelections(formData);
+
+  if (selections.length > MAX_WAITING_COLUMN_SELECTIONS) {
+    return {
+      error: `Select at most ${MAX_WAITING_COLUMN_SELECTIONS} waiting columns.`,
+    };
+  }
 
   try {
     await replaceWaitingColumns(user.id, selections);

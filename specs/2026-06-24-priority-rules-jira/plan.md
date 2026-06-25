@@ -113,6 +113,6 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 13. Smoke verification
 
-- [ ] Walk through every check in [validation.md](validation.md) manually.
+- [x] Walk through every check in [validation.md](validation.md) manually.
 - [x] Run **phase-security-check** subagent; resolve Critical and Warning findings.
 - [x] Fix any failures before marking Phase 5 complete.
