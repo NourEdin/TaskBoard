@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { loadMoreKimaiTimesheetsAction } from "@/app/actions/kimai";
 import { KimaiTimesheetRowComponent } from "@/app/components/kimai-timesheet-row";
 import { useKimaiListCounts } from "@/app/components/kimai-list-frame";

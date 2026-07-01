@@ -21,6 +21,7 @@ import type {
   KimaiProject,
   TimerTaskRef,
 } from "@/lib/kimai/types";
+import type { TimerRowProps } from "@/lib/kimai/timer-row";
 
 const ACTIVE_TIMER_POLL_MS = 30_000;
 

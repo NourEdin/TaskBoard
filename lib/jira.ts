@@ -1028,7 +1028,6 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
   listParams,
   fetchFn = outboundFetch,
 }: FetchAssignedOpenIssuesParams): Promise<JiraFetchResult> {
-  const baseUrl = siteUrl.replace(/\/$/, "");
   const jql = buildAssigneeOpenJql({
     filters: listParams.filters,
     sort: listParams.sort,

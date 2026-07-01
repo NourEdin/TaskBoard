@@ -4,7 +4,7 @@ import {
   type KimaiRangePreset,
 } from "@/lib/kimai-list-params";
 import type { KimaiTimesheet } from "@/lib/kimai/types";
-import { computeElapsedSeconds, resolveRunningElapsedSeconds } from "@/lib/kimai/elapsed";
+import { resolveRunningElapsedSeconds } from "@/lib/kimai/elapsed";
 
 export type KimaiListTimesheetsParams = {
   page?: number;
