@@ -1,9 +1,11 @@
-import { DashboardShell } from "@/app/components/dashboard-shell";
+import { AuthenticatedLayout } from "@/app/components/authenticated-layout";
 import { FocusSection } from "@/app/components/focus-section";
 import { InboxSection } from "@/app/components/inbox-section";
 import { JiraSection } from "@/app/components/jira-section";
+import { KimaiSection } from "@/app/components/kimai-section";
 import { TodoList } from "@/app/components/todo-list";
 import { getCurrentUser } from "@/lib/auth";
+import { loadKimaiTimerBootstrap } from "@/lib/kimai/timer-bootstrap";
 import { listTodos } from "@/lib/todos";
 import { redirect } from "next/navigation";
 
@@ -18,12 +20,17 @@ export default async function Home({
   }
 
   const params = await searchParams;
-  const todos = await listTodos(user.id);
+  const [todos, timerBootstrap] = await Promise.all([
+    listTodos(user.id),
+    loadKimaiTimerBootstrap(user.id),
+  ]);
   const label = user.displayName ?? user.email;
 
   return (
-    <DashboardShell
+    <AuthenticatedLayout
+      userId={user.id}
       userLabel={label}
+      timerBootstrap={timerBootstrap}
       focus={<FocusSection userId={user.id} userEmail={user.email} />}
       inbox={
         <InboxSection>
@@ -36,6 +43,9 @@ export default async function Home({
           userEmail={user.email}
           searchParams={params}
         />
+      }
+      kimai={
+        <KimaiSection userId={user.id} searchParams={params} />
       }
     />
   );

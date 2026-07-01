@@ -7,6 +7,13 @@ import {
   updateTodoTitleAction,
   type TodoActionState,
 } from "@/app/actions/todos";
+import { TimerControlButton } from "@/app/components/timer-control-button";
+import { useKimaiTimer } from "@/app/components/kimai-timer-provider";
+import { getTimerActiveRowClass } from "@/lib/kimai/timer-row";
+import {
+  resolveTimerRowState,
+  timerTaskRefFromManualTodo,
+} from "@/lib/kimai/timer-task";
 
 type Todo = {
   id: string;
@@ -26,6 +33,10 @@ const inputClassName =
   "min-w-0 flex-1 rounded-[var(--radius)] border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background";
 
 export function TodoRow({ todo }: { todo: Todo }) {
+  const { hasKimaiToken = false, activeTimer = null, onStartWithoutMapping } =
+    useKimaiTimer();
+  const task = timerTaskRefFromManualTodo(todo);
+  const { isActive, activeTimesheetId } = resolveTimerRowState(task, activeTimer);
   const [editing, setEditing] = useState(false);
   const [completed, setCompleted] = useState(todo.completed);
   const [isTogglePending, startToggleTransition] = useTransition();
@@ -50,7 +61,9 @@ export function TodoRow({ todo }: { todo: Todo }) {
   }
 
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li
+      className={`border-b border-border last:border-b-0 ${getTimerActiveRowClass(isActive)}`}
+    >
       <div className="flex flex-col gap-3 px-4 py-3 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
           <label className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
@@ -121,6 +134,13 @@ export function TodoRow({ todo }: { todo: Todo }) {
 
         {!editing ? (
           <div className="flex shrink-0 items-center gap-1 self-end sm:self-auto">
+            <TimerControlButton
+              task={task}
+              hasKimaiToken={hasKimaiToken}
+              isActive={isActive}
+              activeTimesheetId={activeTimesheetId}
+              onStartWithoutMapping={onStartWithoutMapping}
+            />
             <button
               type="button"
               onClick={() => setEditing(true)}

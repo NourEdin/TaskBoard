@@ -1,3 +1,5 @@
+import { ActiveTimerBanner } from "@/app/components/active-timer-banner";
+import { ActiveTimerStopButton } from "@/app/components/active-timer-stop-button";
 import { ProfileDropdown } from "@/app/components/profile-dropdown";
 import Image from "next/image";
 
@@ -6,6 +8,7 @@ type DashboardShellProps = {
   focus?: React.ReactNode;
   inbox?: React.ReactNode;
   jira?: React.ReactNode;
+  kimai?: React.ReactNode;
   children?: React.ReactNode;
 };
 
@@ -14,6 +17,7 @@ export function DashboardShell({
   focus,
   inbox,
   jira,
+  kimai,
   children,
 }: DashboardShellProps) {
   return (
@@ -33,8 +37,12 @@ export function DashboardShell({
               Task Board
             </span>
           </div>
-          <ProfileDropdown userLabel={userLabel} />
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <ActiveTimerStopButton />
+            <ProfileDropdown userLabel={userLabel} />
+          </div>
         </div>
+        <ActiveTimerBanner />
       </header>
       <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6">
         {children ?? (
@@ -42,6 +50,7 @@ export function DashboardShell({
             {focus}
             {inbox}
             {jira}
+            {kimai}
           </>
         )}
       </main>

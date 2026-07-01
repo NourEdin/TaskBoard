@@ -5,6 +5,7 @@ import {
   type JiraSortDirection,
   type JiraSortField,
 } from "@/lib/jira-list-params";
+import { outboundFetch } from "@/lib/outbound-fetch";
 
 export type JiraIssue = {
   key: string;
@@ -794,6 +795,7 @@ export function fetchE2eFocusFixture(
   siteUrl: string,
   waitingColumns: WaitingColumnSelection[],
   staleDays: number = getStaleReviewDays(),
+  now: Date = new Date(),
 ): FocusFetchResult {
   const allIssues = enrichE2eFocusIssues(
     mapJiraSearchResponse(E2E_JIRA_SEARCH_FIXTURE, siteUrl),
@@ -802,7 +804,7 @@ export function fetchE2eFocusFixture(
     isE2eInProgressIssue(issue, waitingColumns),
   );
   const staleIssues = allIssues.filter((issue) =>
-    isE2eStaleWaitingIssue(issue, waitingColumns, staleDays),
+    isE2eStaleWaitingIssue(issue, waitingColumns, staleDays, now),
   );
 
   return {
@@ -866,7 +868,7 @@ async function fetchAllAssignedOpenIssues({
   siteUrl,
   email,
   apiToken,
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: Omit<FetchAssignedOpenIssuesParams, "listParams">): Promise<
   JiraFetchResult & { ok: true }
 > {
@@ -898,7 +900,7 @@ async function fetchJiraSearchPage({
   apiToken,
   jql,
   nextPageToken,
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: {
   siteUrl: string;
   email: string;
@@ -978,7 +980,7 @@ async function fetchAllIssuesForJql({
   email,
   apiToken,
   jql,
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
   maxIssues = 500,
 }: {
   siteUrl: string;
@@ -1024,7 +1026,7 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
   email,
   apiToken,
   listParams,
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: FetchAssignedOpenIssuesParams): Promise<JiraFetchResult> {
   const baseUrl = siteUrl.replace(/\/$/, "");
   const jql = buildAssigneeOpenJql({
@@ -1101,7 +1103,7 @@ async function fetchJiraApproximateCount({
   email,
   apiToken,
   jql,
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: {
   siteUrl: string;
   email: string;
@@ -1144,7 +1146,7 @@ export async function fetchAssignedOpenIssues({
   email,
   apiToken,
   listParams,
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: FetchAssignedOpenIssuesParams): Promise<JiraFetchResult> {
   if (listParams.search && needsClientSideJiraSearch(listParams.search)) {
     return fetchAssignedOpenIssuesWithClientSideSearch({
@@ -1280,7 +1282,7 @@ export async function fetchFocusJiraIssues({
   apiToken,
   waitingColumns,
   staleDays = getStaleReviewDays(),
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: FetchFocusJiraIssuesParams): Promise<FocusFetchResult> {
   const inProgressResult = await fetchAllIssuesForJql({
     siteUrl,
@@ -1336,7 +1338,7 @@ export async function fetchAssignedOpenProjects({
   siteUrl,
   email,
   apiToken,
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: {
   siteUrl: string;
   email: string;

@@ -1,17 +1,20 @@
 import { expect, type Page } from "@playwright/test";
-import { openProfileMenu } from "./auth";
+
+export function jiraIntegrationsSection(page: Page) {
+  return page.locator('section[aria-labelledby="jira-integration-heading"]');
+}
 
 export async function connectJiraMock(
   page: Page,
   token = "test-jira-token",
 ) {
-  await openProfileMenu(page);
-  const integrationsLink = page.getByRole("menuitem", { name: "Integrations" });
-  await expect(integrationsLink).toBeVisible();
-  await integrationsLink.click({ noWaitAfter: true });
-  await expect(page).toHaveURL("/settings/integrations", { timeout: 15_000 });
-  await page.getByLabel("Jira API token").fill(token);
-  await page.getByRole("button", { name: "Save token" }).click();
+  if (!/\/settings\/integrations/.test(page.url())) {
+    await page.goto("/settings/integrations");
+    await expect(page).toHaveURL("/settings/integrations", { timeout: 15_000 });
+  }
+  const jiraIntegrations = jiraIntegrationsSection(page);
+  await jiraIntegrations.getByLabel("Jira API token").fill(token);
+  await jiraIntegrations.getByRole("button", { name: "Save token" }).click();
   await expect(page.getByText("Jira API token saved.")).toBeVisible({
     timeout: 15_000,
   });
@@ -29,10 +32,7 @@ export async function saveWaitingColumns(
   page: Page,
   selections: Array<{ projectKey: string; statusName: string }>,
 ) {
-  await openProfileMenu(page);
-  const customizationLink = page.getByRole("menuitem", { name: "Customization" });
-  await expect(customizationLink).toBeVisible();
-  await customizationLink.click({ noWaitAfter: true });
+  await page.goto("/settings/customization");
   await expect(page).toHaveURL("/settings/customization", { timeout: 15_000 });
 
   for (const { projectKey, statusName } of selections) {

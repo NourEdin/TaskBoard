@@ -48,7 +48,10 @@ function FocusSubsection({
   );
 }
 
-export function FocusCard({ visibleItems, hiddenItems }: FocusCardProps) {
+export function FocusCard({
+  visibleItems,
+  hiddenItems,
+}: FocusCardProps) {
   const [activeTab, setActiveTab] = useState<"priority" | "hidden">("priority");
   const hiddenCount = hiddenItems.length;
   const { myTasks, needFollowUp } = useMemo(() => {

@@ -333,9 +333,11 @@ describe("fetchE2eJiraFixture", () => {
 
 describe("fetchE2eFocusFixture", () => {
   const siteUrl = "https://example.atlassian.net";
+  /** Fixed clock aligned with E2E_FOCUS_UPDATED_BY_KEY so staleness assertions stay stable. */
+  const focusFixtureNow = new Date("2026-06-25T12:00:00.000Z");
 
   it("returns in-progress issues under My tasks when no waiting columns are configured", () => {
-    const result = fetchE2eFocusFixture(siteUrl, []);
+    const result = fetchE2eFocusFixture(siteUrl, [], 3, focusFixtureNow);
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -350,9 +352,12 @@ describe("fetchE2eFocusFixture", () => {
   });
 
   it("returns stale waiting-column issues after configuration", () => {
-    const result = fetchE2eFocusFixture(siteUrl, [
-      { projectKey: "WEB", statusName: "In Review" },
-    ]);
+    const result = fetchE2eFocusFixture(
+      siteUrl,
+      [{ projectKey: "WEB", statusName: "In Review" }],
+      3,
+      focusFixtureNow,
+    );
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -367,9 +372,12 @@ describe("fetchE2eFocusFixture", () => {
   });
 
   it("surfaces stale in-progress work under Need follow-up when that column is marked waiting", () => {
-    const result = fetchE2eFocusFixture(siteUrl, [
-      { projectKey: "RTG", statusName: "In Progress" },
-    ]);
+    const result = fetchE2eFocusFixture(
+      siteUrl,
+      [{ projectKey: "RTG", statusName: "In Progress" }],
+      3,
+      focusFixtureNow,
+    );
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -385,10 +393,15 @@ describe("fetchE2eFocusFixture", () => {
   });
 
   it("sorts My tasks before Need follow-up and by updated desc within groups", () => {
-    const result = fetchE2eFocusFixture(siteUrl, [
-      { projectKey: "RTG", statusName: "In Review" },
-      { projectKey: "WEB", statusName: "In Review" },
-    ]);
+    const result = fetchE2eFocusFixture(
+      siteUrl,
+      [
+        { projectKey: "RTG", statusName: "In Review" },
+        { projectKey: "WEB", statusName: "In Review" },
+      ],
+      3,
+      focusFixtureNow,
+    );
 
     expect(result.ok).toBe(true);
     if (!result.ok) {

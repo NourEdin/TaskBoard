@@ -3,6 +3,7 @@ import {
   mapJiraSearchResponse,
   sanitizeJqlLiteral,
 } from "@/lib/jira";
+import { outboundFetch } from "@/lib/outbound-fetch";
 
 export type JiraProjectStatusGroup = {
   projectKey: string;
@@ -188,7 +189,7 @@ export async function fetchJiraProjectStatuses({
   email,
   apiToken,
   extraProjectKeys = [],
-  fetchFn = fetch,
+  fetchFn = outboundFetch,
 }: {
   siteUrl: string;
   email: string;

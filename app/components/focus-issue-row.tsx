@@ -6,7 +6,14 @@ import {
   restoreFocusItemAction,
   snoozeFocusItemAction,
 } from "@/app/actions/focus";
+import { TimerControlButton } from "@/app/components/timer-control-button";
+import { useKimaiTimer } from "@/app/components/kimai-timer-provider";
 import type { FocusJiraIssue } from "@/lib/jira";
+import { getTimerActiveRowClass } from "@/lib/kimai/timer-row";
+import {
+  resolveTimerRowState,
+  timerTaskRefFromJiraIssue,
+} from "@/lib/kimai/timer-task";
 
 const iconButtonClassName =
   "inline-flex min-h-9 min-w-9 items-center justify-center rounded-[var(--radius)] text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
@@ -24,6 +31,10 @@ export function FocusIssueRow({
   dismissalKind,
   snoozeUntil,
 }: FocusIssueRowProps) {
+  const { hasKimaiToken = false, activeTimer = null, onStartWithoutMapping } =
+    useKimaiTimer();
+  const task = timerTaskRefFromJiraIssue(issue);
+  const { isActive, activeTimesheetId } = resolveTimerRowState(task, activeTimer);
   const [timezoneOffset, setTimezoneOffset] = useState(0);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -43,7 +54,13 @@ export function FocusIssueRow({
   }
 
   return (
-    <li className="border-l-4 border-l-primary">
+    <li
+      className={
+        isActive
+          ? getTimerActiveRowClass(true)
+          : "border-l-4 border-l-primary"
+      }
+    >
       <div className="flex flex-col gap-1.5 px-3 py-2 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
           <span className="shrink-0 rounded-[var(--radius)] bg-secondary px-2 py-0.5 text-xs font-medium text-blue-400">
@@ -76,6 +93,13 @@ export function FocusIssueRow({
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1 self-end sm:self-auto">
+          <TimerControlButton
+            task={task}
+            hasKimaiToken={hasKimaiToken}
+            isActive={isActive}
+            activeTimesheetId={activeTimesheetId}
+            onStartWithoutMapping={onStartWithoutMapping}
+          />
           {mode === "active" ? (
             <>
               <form

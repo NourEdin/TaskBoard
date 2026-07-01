@@ -30,6 +30,18 @@ export function NavigationProgress() {
   }, [pathname]);
 
   useEffect(() => {
+    if (!isNavigating) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setIsNavigating(false);
+    }, 90_000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isNavigating]);
+
+  useEffect(() => {
     function handleClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0) {
         return;

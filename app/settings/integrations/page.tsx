@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { DashboardShell } from "@/app/components/dashboard-shell";
+import { AuthenticatedLayout } from "@/app/components/authenticated-layout";
 import { JiraIntegrationsForm } from "@/app/components/jira-integrations-form";
+import { KimaiIntegrationsForm } from "@/app/components/kimai-integrations-form";
 import { getCurrentUser } from "@/lib/auth";
 import { hasCredential } from "@/lib/integration-credentials";
 import { getJiraSiteUrl } from "@/lib/jira";
+import { getKimaiBaseUrl } from "@/lib/kimai/config";
 import { redirect } from "next/navigation";
 
 export default async function IntegrationsSettingsPage() {
@@ -12,12 +14,16 @@ export default async function IntegrationsSettingsPage() {
     redirect("/login");
   }
 
-  const hasToken = await hasCredential(user.id, "jira");
+  const [hasJiraToken, hasKimaiToken] = await Promise.all([
+    hasCredential(user.id, "jira"),
+    hasCredential(user.id, "kimai"),
+  ]);
   const siteUrl = getJiraSiteUrl();
+  const kimaiBaseUrl = getKimaiBaseUrl();
   const label = user.displayName ?? user.email;
 
   return (
-    <DashboardShell userLabel={label}>
+    <AuthenticatedLayout userId={user.id} userLabel={label}>
       <div className="space-y-2">
         <Link
           href="/"
@@ -48,9 +54,31 @@ export default async function IntegrationsSettingsPage() {
           this email is used for Jira authentication.
         </p>
         <div className="mt-6">
-          <JiraIntegrationsForm hasToken={hasToken} siteUrl={siteUrl} />
+          <JiraIntegrationsForm hasToken={hasJiraToken} siteUrl={siteUrl} />
         </div>
       </section>
-    </DashboardShell>
+
+      <section
+        aria-labelledby="kimai-integration-heading"
+        className="rounded-[var(--radius)] border border-border bg-card p-6"
+      >
+        <h2
+          id="kimai-integration-heading"
+          className="font-display text-lg font-semibold"
+        >
+          Kimai
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Connect your Kimai account to start and stop time tracking from the
+          dashboard.
+        </p>
+        <div className="mt-6">
+          <KimaiIntegrationsForm
+            hasToken={hasKimaiToken}
+            baseUrl={kimaiBaseUrl}
+          />
+        </div>
+      </section>
+    </AuthenticatedLayout>
   );
 }
