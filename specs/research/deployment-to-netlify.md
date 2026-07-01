@@ -2,7 +2,7 @@
 
 Research notes for hosting RTG Task Board outside the current Docker Compose stack. Covers Netlify constraints, database options, migration strategies, and concrete configuration/code changes per approach.
 
-**Status:** Research only — not implemented in the repo. Local development remains Docker-first per [tech-stack.md](../tech-stack.md).
+**Status:** Implemented — Netlify auto-deploy with migrate-in-build. See [README.md](../../README.md#deployment-netlify--supabase) and `netlify.toml`.
 
 **Related:** [mission.md](../mission.md) targets a single self-hosted internal deployment for RTG; Netlify free tier is better suited to demos/prototypes unless paired with proper access controls.
 
@@ -16,7 +16,7 @@ Research notes for hosting RTG Task Board outside the current Docker Compose sta
 | Does Netlify host PostgreSQL? | **No** (any tier) |
 | What blocks a drop-in deploy? | Database must live elsewhere; serverless needs connection pooling |
 | Smallest change path | Netlify + external Postgres (e.g. Supabase) + env vars |
-| Recommended migration strategy (when ready) | **Option B** — GitHub Actions runs `prisma migrate deploy`, then triggers Netlify via deploy hook |
+| Recommended migration strategy (when ready) | **Option A** — `prisma migrate deploy` in Netlify build |
 
 ---
 
@@ -142,9 +142,9 @@ Prisma owns migrations in `prisma/migrations/`. Supabase is Postgres — **do no
 
 State is tracked in `_prisma_migrations` on the target database.
 
-### Option A — Migrate during Netlify build
+### Option A — Migrate during Netlify build (implemented)
 
-**Flow:** `git push` → Netlify build runs `prisma migrate deploy` then `next build`.
+**Flow:** `git push` → Netlify auto-deploy runs `prisma migrate deploy` then `next build`.
 
 **`netlify.toml` example:**
 
@@ -164,7 +164,7 @@ State is tracked in `_prisma_migrations` on the target database.
 
 ---
 
-### Option B — GitHub Actions migrate, then Netlify deploy (chosen approach)
+### Option B — GitHub Actions migrate, then Netlify deploy (not used)
 
 **Flow:** `git push` → GitHub Actions `prisma migrate deploy` → on success, POST Netlify deploy hook → Netlify builds app only.
 
@@ -379,13 +379,13 @@ No Netlify; app and DB on one provider.
 
 ### Files to add or change (Netlify paths)
 
-| File | Option A | Option B | Not in repo today |
-|------|----------|----------|-------------------|
-| `prisma/schema.prisma` | Add `directUrl` | Add `directUrl` | Yes |
-| `netlify.toml` | Migrate + build | Build only | Yes |
-| `.github/workflows/deploy.yml` | — | Migrate + hook | Yes |
-| `lib/db.ts` | No change | No change | — |
-| `Dockerfile` / Compose | Unchanged for local dev | Unchanged for local dev | — |
+| File | Option A | Option B |
+|------|----------|----------|
+| `prisma/schema.prisma` | Add `directUrl` | Add `directUrl` |
+| `netlify.toml` | Migrate + build | Build only |
+| `.github/workflows/deploy.yml` | — | Migrate + hook |
+| `lib/db.ts` | No change | No change |
+| `Dockerfile` / Compose | Unchanged for local dev | Unchanged for local dev |
 
 ---
 
@@ -406,9 +406,9 @@ No Netlify; app and DB on one provider.
 
 | Goal | Path |
 |------|------|
-| Demo on free Netlify with least ongoing thought | **Option A** — migrate in Netlify build + Supabase |
-| Cleaner separation (chosen) | **Option B** — GitHub Actions + deploy hook + Supabase |
+| Demo on free Netlify with least ongoing thought | **Option A** — migrate in Netlify build + Supabase (implemented) |
+| Cleaner separation | **Option B** — GitHub Actions + deploy hook + Supabase |
 | Match internal RTG hosting spec | Self-hosted Docker Compose or private VPS |
 | One vendor, minimal Netlify | Railway / Render / Fly + Postgres |
 
-When implementation starts, prefer a single PR that adds `directUrl`, `netlify.toml`, and `.github/workflows/deploy.yml` together with README deploy section — keep local Docker workflow unchanged.
+Implemented with `directUrl` in `prisma/schema.prisma`, migrate-in-build in `netlify.toml`, and README deploy section — local Docker workflow unchanged.

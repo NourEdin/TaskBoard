@@ -75,6 +75,45 @@ docker compose exec app npx playwright install chromium
 
 Phase 4 spec: [specs/2026-06-23-jira-read/](specs/2026-06-23-jira-read/) · Phase 3 shell: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
 
+## Deployment (Netlify + Supabase)
+
+For a hosted demo outside Docker Compose, deploy the Next.js app to **Netlify** and Postgres to **Supabase**. Full notes: [specs/research/deployment-to-netlify.md](specs/research/deployment-to-netlify.md).
+
+### Supabase
+
+1. Create a Supabase project and save the database password.
+2. Copy two connection strings from **Project Settings → Database**:
+   - **Direct** (`db.<ref>.supabase.co:5432`) — migrations
+   - **Pooler → Transaction mode** (`...:6543`) — app runtime on Netlify
+
+Never run `prisma migrate dev` against Supabase.
+
+### Netlify
+
+1. Import this repo; enable automatic deploys on `main` or `master`.
+2. Set environment variables:
+
+| Variable | Value |
+|----------|--------|
+| `DATABASE_URL` | Supabase **pooler** (transaction mode, port `6543`) |
+| `DIRECT_DATABASE_URL` | Supabase **direct** (port `5432`) |
+| `SESSION_SECRET` | `openssl rand -base64 32` |
+| `ENCRYPTION_KEY` | `openssl rand -base64 32` |
+| `JIRA_SITE_URL` | Your Jira Cloud site (no trailing slash) |
+| `KIMAI_BASE_URL` | Public Kimai URL (optional; internal hosts won't work from Netlify) |
+
+Build settings are in `netlify.toml`: each deploy runs `prisma migrate deploy` then `npm run build` (Node 20).
+
+All database credentials live in **Netlify environment variables** only — nothing in git, no GitHub Actions secrets required.
+
+### Verify
+
+- Netlify build succeeds (migrate step applies pending migrations).
+- Supabase Table Editor: `users` and `_prisma_migrations` exist.
+- Site loads over HTTPS; register at `/register`, sign in, save Jira token under Integrations.
+
+Local Docker development is unchanged — `DIRECT_DATABASE_URL` matches `DATABASE_URL` in `.env` and Compose.
+
 ## Vision
 
 - Lists tasks from GitLab MRs, Jira tickets, Google Calendar, manual todos, and (future) chat-assisted todos
