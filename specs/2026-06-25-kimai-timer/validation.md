@@ -42,8 +42,9 @@ docker compose exec app npm run db:migrate
 | 12 | Global header stop | Start timer; click header stop | Active entry stopped; banner hides |
 | 13 | Switch task | Start on task A; play on task B | A stopped, B active (single active entry) |
 | 13b | Switch partial failure | Mock Kimai stop failure on switch | Clear error shown; UI does not claim B active if start failed |
-| 14 | Active banner | Timer running from Jira/manual row | Nav shows **task label** + elapsed; updates within ~30s poll |
-| 14b | Active banner — Kimai restart | Restart from Kimai list row | Banner shows **timesheet description** (no task ref) + elapsed |
+| 14 | Active banner | Timer running from Jira/manual row | Nav shows **task label** + elapsed **`HH:MM`**; updates within ~30s poll |
+| 14b | Active banner — Kimai restart | Restart from Kimai list row | Banner shows **timesheet description** (no task ref) + elapsed **`HH:MM`** |
+| 14c | Elapsed after refresh | Active timer running; reload dashboard | Elapsed unchanged (not reset to ~0); still **`HH:MM`** |
 | 15 | Description content | Inspect mock/real Kimai entry | Jira: `KEY: summary`; manual: todo title |
 | 16 | Kimai API error | Invalid token or bad base URL | Clear error on action; dashboard sections otherwise usable |
 | 17 | Per-user isolation | User A starts timer; log in as User B | B sees no active banner; B's mappings independent |
@@ -52,10 +53,12 @@ docker compose exec app npm run db:migrate
 | 20 | Kimai section visible | Dashboard with Kimai token (mock or real) | **Kimai** section below Jira with recent entries |
 | 21 | Kimai list — default sort | Open Kimai section unfiltered | Entries ordered by start time, most recent first |
 | 22 | Kimai list — search | Enter text in Kimai search | Results narrow via `term` (description); resets to page 1 |
-| 23 | Kimai list — filters | Filter by project, activity, or running/stopped | List updates server-side; count summary updates |
+| 23 | Kimai list — filters | Filter by project, activity, or running/stopped | List updates server-side; count summary updates; **activity filter disabled until project selected** ("Select a project first") |
+| 23b | Kimai list — activity load scope | Dashboard with Kimai token (large instance or mock) | Page loads without tab freeze/crash; network shows **no** paginated `GET /api/activities?visible=1` sweep on initial `/` load; activities fetched only after project filter chosen |
 | 24 | Kimai list — date range | Select Last 7 days / Last 30 days | Only entries in range shown |
 | 25 | Kimai list — load more | >25 entries (mock or real) | First 25 shown; Load more appends next page |
-| 26 | Kimai list — running row | Active timesheet exists | Row shows **Running** (or equivalent) in Kimai section |
+| 26 | Kimai list — running row | Active timesheet exists | Row shows **Running (`HH:MM`)** in Kimai section |
+| 26b | Kimai list — stopped duration | Stopped entry in list | Duration shown as **`HH:MM`** (no seconds) |
 | 26b | Kimai list — UI link | Click Kimai link on a row | Opens Kimai UI for that timesheet in new tab (`KIMAI_BASE_URL` + path) |
 | 27 | Kimai list — restart | Click play on a stopped Kimai row | New active entry with same project/activity/description; banner updates; row shows stop |
 | 28 | Kimai list — stop | Click stop on running Kimai row | Entry stopped; banner hides; row shows play |
@@ -103,4 +106,6 @@ Phase-specific gate for **phase-security-check**; baseline in [security-baseline
 - Manual todos **always** use the start modal — no saved Kimai mapping for manual tasks.
 - Kimai list uses **`GET /api/timesheets`** with server-side `term`, `projects[]`, `activities[]`, `active`, `begin`/`end`, `orderBy`, `order`, `page`, `size` — see [Kimai REST API](https://www.kimai.org/documentation/rest-api.html).
 - Kimai list rows support **restart** (`PATCH /api/timesheets/{id}/restart` on play) and **stop** on the running row.
+- **Activity dropdowns** (Kimai list toolbar, start modal, customization mappings) must **not** load the full Kimai activity catalog on page open. Load projects first; fetch activities for the selected project only. Loading thousands of `<option>` elements caused browser tab crashes in production.
+- **List row datetimes** render in the **browser's local timezone** after hydration (SSR placeholder avoids UTC vs local mismatch in Docker). No React hydration warnings on Kimai timesheet rows.
 - Phase 6 does not add manual dashboard refresh or GitLab/Calendar timer controls.

@@ -29,23 +29,23 @@ This satisfies the roadmap done-when: **select task → start/stop Kimai timer; 
 - **Kimai list params** — URL search params with `kimai` prefix (e.g. `kimaiSearch`, `kimaiProject`, `kimaiActivity`, `kimaiState`, `kimaiRange`, `kimaiSort`, `kimaiOrder`) — mirror [Jira list params](../2026-06-23-jira-read/requirements.md) pattern; filter/sort changes reset to page 1.
 - **Date range presets** — Toolbar preset: **All time** (no `begin`/`end`), **Last 7 days**, **Last 30 days** — converted to `begin` datetime server-side.
 - **Kimai section on dashboard** — Below Jira on `/`: section heading **Kimai** with Kimai icon; list card matching Jira shell (fixed max-height scroll, toolbar, load more).
-- **Kimai list toolbar** — Search (`term` → description); filter dropdowns for **project**, **activity**, **state** (all / running / stopped); date-range preset; sort by **started** (`begin`) or **ended** (`end`) with asc/desc; entry count summary (`{total} entries · {visible} visible` when `X-Total-Count` available, else `{visible} shown`).
+- **Kimai list toolbar** — Search (`term` → description); filter dropdowns for **project**, **activity** (enabled only after project selected; shows "Select a project first" otherwise), **state** (all / running / stopped); date-range preset; sort by **started** (`begin`) or **ended** (`end`) with asc/desc; entry count summary (`{total} entries · {visible} visible` when `X-Total-Count` available, else `{visible} shown`).
 - **Load more** — Initial fetch **25** entries; **Load more** appends next page via server action; no page-number labels.
-- **Kimai timesheet row** — Kimai source badge (teal per style guide), description, project + activity names, started time, duration (or **Running** if no `end`); optional link to Kimai UI (`KIMAI_BASE_URL`) in new tab; **play/stop icon button** on the row.
+- **Kimai timesheet row** — Kimai source badge (teal per style guide), description, project + activity names, started/ended times (browser-local locale, **minute precision** — no seconds; hydration-safe — see Decisions), duration as **`HH:MM`** (or **Running (`HH:MM`)** when active); optional link to Kimai UI (`KIMAI_BASE_URL`) in new tab; **play/stop icon button** on the row.
 - **Kimai list row — restart** — Play on a **stopped** entry calls Kimai **restart** for that timesheet id (reuses project/activity/description). If another timer is active, **stop it first, then restart** (same switch-task rule).
 - **Kimai list row — stop** — Stop on the **running** entry (or the row matching the active timesheet id) stops that timesheet; banner and task-row controls update.
 - **Kimai list row — active state** — Row whose timesheet id matches the active Kimai entry shows stop icon + active styling; other stopped rows show play.
 - **Kimai list empty / error states** — No token: muted connect copy + integrations link. Token set, zero entries: empty list copy. Kimai API failure: section-level error; other dashboard sections unaffected.
-- **Filter option sources** — Project and activity dropdown values from Kimai projects/activities APIs (user-visible entities), not from the current page slice alone.
+- **Filter option sources** — Project dropdown values from Kimai projects API (user-visible entities), not from the current page slice alone. **Activity** dropdown options load **only after a project is selected** (via `listKimaiActivities(projectId)`), never the full activity catalog on dashboard load — large Kimai instances can have thousands of activities; loading/rendering them all crashes the browser tab.
 - **Task source identity** — Typed `TimerTaskRef`: `{ source: "jira" | "manual"; externalId: string; label: string; jiraProjectKey?: string }` for server actions and active-timer display.
 - **Timesheet description** — Jira: `{issueKey}: {summary}`; manual todo: todo title.
 - **Project/activity mapping** — Prisma model `KimaiProjectMapping`: per-user `jiraProjectKey`, `kimaiProjectId`, `kimaiActivityId`; unique per user per `jiraProjectKey`. **Jira only** — manual todos are not mapped.
-- **Customization UI** — New **Kimai time tracking** section on `/settings/customization`: table of saved Jira project → Kimai project/activity mappings; add/edit/remove rows; requires Kimai token to populate Kimai project/activity dropdowns.
-- **Start without mapping** — Modal on play click when mapping missing (always for manual todos; for Jira when no saved mapping): Kimai project + activity pickers (from API); primary action **Start timer**; optional checkbox **Remember for this Jira project** (Jira rows only — hidden for manual todos).
+- **Customization UI** — New **Kimai time tracking** section on `/settings/customization`: table of saved Jira project → Kimai project/activity mappings; add/edit/remove rows; requires Kimai token to populate Kimai project dropdowns; **activities lazy-load per selected Kimai project** (same scoped fetch as dashboard toolbar and start modal).
+- **Start without mapping** — Modal on play click when mapping missing (always for manual todos; for Jira when no saved mapping): Kimai project picker loads on open; **activity picker loads after project selection**; primary action **Start timer**; optional checkbox **Remember for this Jira project** (Jira rows only — hidden for manual todos).
 - **Row timer controls** — Play/stop icon button on Jira inbox rows, Focus Jira rows, and manual todo rows; `aria-label` + tooltip; `min-h-11 min-w-11` touch targets per style guide.
 - **Active row state** — Row whose task matches the active Kimai entry shows stop icon (not play); subtle active indicator (e.g. teal left border or Kimai badge accent).
 - **Global stop** — Stop icon/button in top nav header (visible when any timer active); stops Kimai entry without navigating away.
-- **Active timer banner** — In top nav (below or beside main bar): Kimai source chip, truncated label, live elapsed `HH:MM:SS`. Label = **task label** when `TimerTaskRef` is known (started from Jira/manual row); otherwise **timesheet description** (e.g. Kimai-list restart). Client polls server every ~30s while active; hidden when no active timer.
+- **Active timer banner** — In top nav (below or beside main bar): Kimai source chip, truncated label, live elapsed **`HH:MM`** (minute precision, matching Kimai). Label = **task label** when `TimerTaskRef` is known (started from Jira/manual row); otherwise **timesheet description** (e.g. Kimai-list restart). Client polls server every ~30s while active; hidden when no active timer.
 - **Switch task** — Starting timer on task B while A is active: server stops A in Kimai, then starts B (atomic from user perspective; handle partial failure with clear error).
 - **No Kimai token** — Play buttons disabled with tooltip linking to integrations; banner hidden.
 - **Kimai API errors** — Inline/toast on row action failure; banner shows last-known state or error; Jira/Focus/manual sections otherwise unaffected.
@@ -101,6 +101,9 @@ This satisfies the roadmap done-when: **select task → start/stop Kimai timer; 
 | Kimai list timer controls | **Play** on stopped row → Kimai `restart`; **stop** on active row; stop-then-restart when switching | User-requested; mirrors Kimai "last activities" restart |
 | Active banner label | **Task label when `TimerTaskRef` known; else timesheet description** | User choice; covers Kimai-list restart without linked task |
 | Kimai UI link on list rows | **Per-entry link to Kimai UI** (`KIMAI_BASE_URL` + timesheet path) in new tab | User choice; optional deep link included in v1 |
+| Kimai activity dropdown data | **Lazy-load per project** (`listKimaiActivities`); never `listAllKimaiActivities` on dashboard | Prevents browser tab crash/OOM when Kimai has thousands of activities; activity filter disabled until project chosen |
+| Kimai list row datetime display | **Browser-local locale** after hydration (`useSyncExternalStore` + `<time dateTime>`) | Docker/SSR runs UTC; `toLocaleString` during SSR would mismatch client timezone and cause React hydration errors |
+| Elapsed / duration display | **`HH:MM` (minute precision)** for banner, running rows, and stopped durations; begin/end timestamps without seconds | Matches Kimai stored precision; avoids implying second accuracy Kimai does not provide |
 
 ---
 
@@ -111,10 +114,12 @@ This satisfies the roadmap done-when: **select task → start/stop Kimai timer; 
 - Description builder: Jira issue key + summary; manual todo title.
 - Mapping resolver: Jira project key hit → stored mapping; miss → `null` (triggers modal path).
 - Mapping resolver: `source: "manual"` → always `null` (always triggers modal).
-- Elapsed formatter: seconds → `HH:MM:SS` display string.
+- Elapsed formatter: seconds → **`HH:MM`** display string (`formatElapsedMinutes`; floors sub-minute remainder).
+- Running elapsed resolver: use Kimai `duration` when > 0; else elapsed from `begin`; fresh start/restart forces **0**.
 - Kimai client request builder: correct paths, Bearer header, base URL from env (mocked `fetch`).
 - List query builder: maps filters to `projects[]`, `activities[]`, `active`, `begin`/`end`, `term`, `orderBy`, `order`, `page`, `size`; date presets produce valid HTML5 datetimes.
-- Timesheet row mapper: duration from `begin`/`end`; running when `end` null.
+- Filter options fetch: `fetchKimaiFilterOptions` returns projects only by default; with `activityProjectId`, returns scoped activities via `listKimaiActivities` (not full catalog).
+- Timesheet row mapper: duration from Kimai `duration` or `begin`/`end`; running when `end` null.
 
 ### E2E (Playwright)
 
@@ -126,7 +131,9 @@ This satisfies the roadmap done-when: **select task → start/stop Kimai timer; 
 - Manual todo: play always opens modal; pick project/activity and start; no remember checkbox; subsequent play on another todo opens modal again.
 - Jira row without mapping: modal pick + remember → subsequent start skips modal.
 - User A timer state not visible to User B.
-- Kimai section: recent entries render; search/filter narrows list; load more appends; running entry shows **Running** badge.
+- Kimai section: recent entries render; search/filter narrows list; load more appends; running entry shows **Running (`HH:MM`)**; stopped duration shows **`HH:MM`** only.
+- Page refresh with active timer: elapsed reflects time since Kimai `begin` (not reset to zero).
+- Fresh start: banner shows **`00:00`**.
 - Kimai list row play: restart creates new active entry; banner shows **timesheet description** (no task ref); list row shows stop.
 - Kimai list row stop: active entry stopped; play icon returns.
 - Kimai list restart while another timer active: previous stopped, restarted entry active.
