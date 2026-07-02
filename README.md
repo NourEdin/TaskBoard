@@ -46,7 +46,7 @@ docker compose -f docker-compose.yml up --build
 
 ### Auth, todos, and Jira
 
-1. Open **http://localhost:3000** — unauthenticated visitors are redirected to `/login`.
+1. Open **http://localhost:3000** (or `http://localhost:<APP_PORT>` if you changed `APP_PORT` in `.env`) — unauthenticated visitors are redirected to `/login`.
 2. **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part.
 3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Top Priority** placeholder section, a **My Checklist** section with your personal todo list, and a **Jira** section below.
 4. **Add todos** in the My Checklist section; toggle complete, edit the title inline, or delete rows.
