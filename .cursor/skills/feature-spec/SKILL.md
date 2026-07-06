@@ -2,10 +2,11 @@
 name: feature-spec
 description: >-
   Start a new roadmap phase by detecting the next un-specced phase, asking
-  clarifying questions (never assuming), creating a git branch, and writing
-  plan.md, requirements.md, and validation.md under specs/. Use when the user
-  asks to start a feature spec, spec the next phase, prepare phase
-  documentation, or run the feature-spec workflow.
+  clarifying questions (never assuming), creating a git branch, writing
+  plan.md, requirements.md, and validation.md under specs/, and proposing
+  Architecture Decision Records (ADRs) for significant choices with developer
+  confirmation. Use when the user asks to start a feature spec, spec the next
+  phase, prepare phase documentation, or run the feature-spec workflow.
 disable-model-invocation: true
 ---
 
@@ -35,6 +36,7 @@ Copy this checklist and track progress:
 - [ ] Step 3: Clarify with user (required before branch + specs)
 - [ ] Step 4: Create branch
 - [ ] Step 5: Write spec files
+- [ ] Step 5.25: Propose ADRs and create confirmed records
 - [ ] Step 5.5: Review specs (subagent — phase-spec-review)
 - [ ] Step 6: Summarize (no commit unless asked)
 ```
@@ -48,6 +50,7 @@ Read before any other action:
 - [specs/tech-stack.md](../../specs/tech-stack.md) — stack choices and constraints
 - [specs/style-guide.md](../../specs/style-guide.md) — RTG branding, typography, color tokens
 - [specs/security-baseline.md](../../specs/security-baseline.md) — OWASP Top 10:2025 baseline and per-phase security gate
+- [specs/adr/README.md](../../specs/adr/README.md) and existing `specs/adr/*.md` — prior architectural decisions (avoid duplicates; note supersession)
 - Existing `specs/*/requirements.md` files — which phases are already specced
 
 ### Step 2: Detect next phase
@@ -130,9 +133,41 @@ Cross-link: each file references the other two; all three link to `../mission.md
 2. In `validation.md`, add a **Security checks** table — phase-specific rows the **phase-security-check** subagent runs after implementation. Start from [security-baseline.md](../../specs/security-baseline.md); add rows only for new attack surface (auth, CRUD, integrations, OAuth, etc.).
 3. In `plan.md`, the final smoke group must include: `- [ ] Run **phase-security-check** subagent; resolve Critical/Warning findings before merge.`
 
+### Step 5.25: Propose ADRs and create confirmed records
+
+After Step 5, scan the spec trio and **Decisions** table for **architectural decisions** that warrant an ADR. ADRs capture *why* a significant choice was made — not step-by-step implementation (that stays in `plan.md`).
+
+**Warrants an ADR when the decision:**
+
+- Chooses between multiple valid libraries, patterns, or architectures with **long-term or cross-phase impact**
+- **Replaces or supersedes** a prior approach (update status on the old ADR if applicable)
+- Establishes a **trust boundary, data model, or integration pattern** other phases will rely on
+- Has **meaningful trade-offs** worth documenting for future readers (alternatives considered)
+
+**Does not warrant an ADR:** routine phase tasks, one-off config, UI styling choices, or decisions already fully covered by an existing ADR with no change.
+
+**If one or more ADR-worthy decisions exist:**
+
+1. **Do not create ADR files yet.** Present a proposal round via **AskQuestion** (batch one round):
+   - For each candidate ADR: **proposed title**, **one-line decision**, and a **brief** (2–4 sentences covering context, chosen option, and main trade-off).
+   - Ask which ADRs to create (multi-select or per-item confirm/skip/defer).
+   - If a decision updates an existing ADR, say so (e.g. supersede ADR 0001) instead of proposing a duplicate.
+2. **Wait for confirmation** — only create ADRs the user selected.
+3. For each confirmed ADR:
+   - Assign the next sequential number from [specs/adr/README.md](../../specs/adr/README.md) (do not renumber existing ADRs).
+   - Write `specs/adr/NNNN-kebab-title.md` using the template in [reference.md](reference.md#adr-architecture-decision-record).
+   - Add a row to the index table in `specs/adr/README.md`.
+   - Cross-link from `requirements.md` **See also** line and from any **Decisions** row the ADR documents.
+   - When the decision changes stack-level facts, add a pointer in [specs/tech-stack.md](../../specs/tech-stack.md) — do not duplicate the full ADR there.
+4. If the user skips or defers all proposals, record **TBD — ADR deferred** in the relevant **Decisions** row if the choice still needs a record later.
+
+**If no ADR-worthy decisions exist**, skip this step and proceed to Step 5.5.
+
+Do **not** commit in this step.
+
 ### Step 5.5: Review specs (subagent)
 
-After Step 5, launch a **generalPurpose** subagent via the Task tool. The subagent runs the **phase-spec-review** skill — do not inline the review in the parent agent.
+After Step 5.25, launch a **generalPurpose** subagent via the Task tool. The subagent runs the **phase-spec-review** skill — do not inline the review in the parent agent.
 
 **Subagent prompt must include:**
 
@@ -140,8 +175,8 @@ After Step 5, launch a **generalPurpose** subagent via the Task tool. The subage
 2. Spec directory path (e.g. `specs/YYYY-MM-DD-short-name/`).
 3. Phase number and name, spec branch, and implementation branch.
 4. Use **AskQuestion** for any blocker or material warning that needs a user decision — batch one round.
-5. After user answers, patch the three spec files to resolve findings; re-check cross-file consistency.
-6. Return: findings fixed, questions asked, remaining TBDs, ready/not-ready for implementation.
+5. After user answers, patch the three spec files (and any ADRs) to resolve findings; re-check cross-file consistency including ADR ↔ phase ↔ roadmap ↔ mission ↔ tech-stack alignment.
+6. Return: findings fixed, questions asked, ADR gaps or inconsistencies resolved, remaining TBDs, ready/not-ready for implementation.
 
 **Parent agent:** Wait for the subagent to finish. If the subagent could not reach the user (AskQuestion unavailable), surface its findings and run Step 5.5 clarifications in the parent thread before Step 6.
 
@@ -153,7 +188,8 @@ Report:
 
 - Phase specced and **spec branch** name (`phase-N-short-name-spec`)
 - Path to the new spec directory
-- **Review outcome** from Step 5.5 — issues fixed, questions resolved, remaining TBDs, ready for implementation
+- **ADRs** — which were proposed, which the user confirmed, paths to new/updated files (or "none needed")
+- **Review outcome** from Step 5.5 — issues fixed, questions resolved, ADR consistency, remaining TBDs, ready for implementation
 - Open decisions captured in `requirements.md`
 - Reminder that specs are uncommitted unless the user asks to commit
 - Reminder: after implementation, run the **phase-security-check** subagent before merge
@@ -168,9 +204,11 @@ Do **not** commit unless the user explicitly asks.
 - Do not skip Step 3 clarifying questions for a new phase unless explicitly waived
 - Do not create the branch (Step 4) or write specs (Step 5) before Step 3 is complete
 - Do not skip Step 5.5 spec review subagent unless the user explicitly waives it
+- Do not create ADRs without developer confirmation in Step 5.25 — propose with briefs first
 
 ## Additional resources
 
+- ADR index and format: [specs/adr/README.md](../../specs/adr/README.md)
 - Spec review workflow: [phase-spec-review/SKILL.md](../phase-spec-review/SKILL.md)
 - Full file templates: [reference.md](reference.md)
 - Canonical `plan.md`: [specs/2026-06-22-auth/plan.md](../../specs/2026-06-22-auth/plan.md)

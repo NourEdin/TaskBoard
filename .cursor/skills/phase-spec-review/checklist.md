@@ -62,6 +62,23 @@ Use while reviewing `requirements.md`, `plan.md`, and `validation.md` together.
 
 ---
 
+## Architecture Decision Records (ADRs)
+
+- [ ] Read [specs/adr/README.md](../../specs/adr/README.md) and ADRs linked from this phase's `requirements.md`
+- [ ] Every **architectural** row in **Decisions** (library choice, auth/session model, integration pattern, data model with cross-phase impact) has a matching ADR **or** explicit user-confirmed deferral (`TBD — ADR deferred`)
+- [ ] No duplicate ADR for a decision already recorded — update or supersede the existing ADR instead
+- [ ] Each ADR **Context** aligns with this phase's scope and roadmap "Done when"; does not describe out-of-scope work
+- [ ] Each ADR **Decision** matches the phase **Decisions** table and `plan.md` tasks (no contradictory stack choice)
+- [ ] Each ADR **Consequences** acknowledge migration cost, env/secrets, and mission constraints (self-hosted, per-user isolation, Docker-first) where relevant
+- [ ] **Alternatives considered** present for non-obvious choices; rejections cite mission, tech-stack, or maintenance — not taste alone
+- [ ] ADR **Phase** and **Spec** metadata point to the correct phase and spec directory
+- [ ] ADR listed in `specs/adr/README.md` index with correct status
+- [ ] `requirements.md` **See also** links to relevant ADRs; **Decisions** rationale consistent with ADR wording
+- [ ] [specs/tech-stack.md](../../specs/tech-stack.md) references the ADR when the decision affects stack-level documentation (no full duplicate of ADR body)
+- [ ] Superseded ADRs marked **Superseded** with bidirectional links when this phase replaces a prior architectural choice
+
+---
+
 ## Roadmap & mission alignment
 
 - [ ] Phase matches confirmed roadmap phase (not a different N)
@@ -81,3 +98,7 @@ Use while reviewing `requirements.md`, `plan.md`, and `validation.md` together.
 | UI work without touch-target / a11y mention | Apply style-guide min touch targets? |
 | Decision table empty or single generic row | Confirm key technical choices with user |
 | `TBD` in Decisions for blocking topics | Resolve now or explicitly defer phase? |
+| Architectural decision in Decisions with no ADR | Propose ADR brief(s); ask which to create or confirm deferral |
+| ADR decision contradicts plan or validation | Align ADR, Decisions, and tasks — which source is authoritative? |
+| ADR missing alternatives for a non-obvious stack swap | Add alternatives section or confirm choice was pre-approved in roadmap |
+| New ADR conflicts with mission non-goals or tech-stack constraints | Revise ADR or move capability out of scope |

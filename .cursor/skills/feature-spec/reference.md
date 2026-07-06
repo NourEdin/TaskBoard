@@ -13,7 +13,7 @@ Canonical `plan.md` example: [specs/2026-06-22-auth/](../../specs/2026-06-22-aut
 
 Roadmap phase: **N — [Name]** · Spec date: YYYY-MM-DD
 
-See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [roadmap.md](../roadmap.md) · [style-guide.md](../style-guide.md)
+See also: [mission.md](../mission.md) · [tech-stack.md](../tech-stack.md) · [roadmap.md](../roadmap.md) · [style-guide.md](../style-guide.md) · [ADR NNNN: Title](../adr/NNNN-kebab-title.md) *(when applicable)* · [plan.md](plan.md) · [validation.md](validation.md)
 
 ---
 
@@ -64,7 +64,83 @@ Phase-specific security scope — controls introduced here, not the full OWASP T
 - [Mission](../mission.md) — [relevant principle]
 - [Tech stack](../tech-stack.md) — [relevant choices]
 - [Style guide](../style-guide.md) — [relevant tokens or patterns, when UI is in scope]
+- [ADR NNNN: Title](../adr/NNNN-kebab-title.md) — *(when this phase introduces or applies a recorded architectural decision)*
 ```
+
+---
+
+## ADR (Architecture Decision Record)
+
+Create under `specs/adr/` only after **developer confirmation** in feature-spec Step 5.25. See [specs/adr/README.md](../../specs/adr/README.md) for the index and numbering rules.
+
+```markdown
+# ADR NNNN: [Short title]
+
+**Status:** Proposed | Accepted | Deprecated | Superseded  
+**Date:** YYYY-MM-DD  
+**Phase:** [N — Name](../roadmap.md)  
+**Spec:** [specs/YYYY-MM-DD-short-name/](../YYYY-MM-DD-short-name/requirements.md)
+
+---
+
+## Context
+
+[Problem, constraints, and why a decision is needed now. Tie to mission, roadmap phase, and tech-stack boundaries. Reference prior ADRs if this builds on or replaces them.]
+
+---
+
+## Decision
+
+[What we chose — concrete and specific. Tables are fine for multi-part choices.]
+
+Implementation details stay in the phase [plan.md](../YYYY-MM-DD-short-name/plan.md); this section states the architectural choice only.
+
+---
+
+## Alternatives considered
+
+### 1. [Alternative name]
+
+[Description]
+
+**Rejected because:**
+
+- [Reason tied to mission, stack, or maintenance cost]
+
+### 2. [Alternative name]
+
+[Repeat as needed]
+
+---
+
+## Consequences
+
+### Positive
+
+- [Benefit]
+
+### Negative / costs
+
+- [Trade-off or migration cost]
+
+### Neutral / follow-ups
+
+- [Deferred work, related phases, or future ADR triggers]
+
+---
+
+## References
+
+- [Relevant docs, specs, ADRs, external links]
+```
+
+Guidelines:
+
+- **Number:** Next sequential `NNNN` from `specs/adr/README.md`; filename `NNNN-kebab-title.md`; **never renumber** after merge.
+- **Status:** New ADRs start **Accepted** once the developer confirms creation during spec work; use **Proposed** only when explicitly deferring acceptance.
+- **Supersedes:** If replacing a prior decision, set old ADR status to **Superseded** and link both ways.
+- **Cross-links:** Index row in `README.md`; link from phase `requirements.md`; pointer in `tech-stack.md` when the decision affects stack-level documentation.
+- **Scope:** One decision per ADR when possible; split only when choices are independently reversible.
 
 ---
 
