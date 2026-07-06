@@ -38,7 +38,7 @@ PostgreSQL. High-level tables (not full schema):
 
 | Table | Purpose |
 |-------|---------|
-| `users` | Username, password hash, display name |
+| `users` | Email, display name; password hash (optional for Google-only users); Google account link via Auth.js `Account` |
 | `manual_todos` | User-owned todos |
 | `user_settings` | Stale thresholds, preferences |
 | `integration_credentials` | Encrypted per-user tokens (rows added as integrations land) |
@@ -49,11 +49,13 @@ PostgreSQL. High-level tables (not full schema):
 
 ---
 
-## Auth (MVP)
+## Auth
 
-- Per-user accounts in PostgreSQL; passwords hashed (bcrypt or argon2).
-- Login sets HTTP-only session cookie (preferred over Basic header on every request).
-- **Upgrade path:** Google OAuth for sign-in in [roadmap phase 13](roadmap.md) after stakeholder approval; does not require rewriting task or integration logic. (Google Calendar OAuth in phase 10 is separate — calendar scope only.)
+See [ADR 0001: Use Auth.js for authentication](adr/0001-use-auth-js-for-authentication.md) for the decision record.
+
+- **Phase 1 (shipped):** Per-user accounts in PostgreSQL; passwords hashed (bcrypt); HTTP-only session cookie via iron-session.
+- **Phase 8 (next):** Google OAuth sign-in via Auth.js / NextAuth v5 **alongside** existing email/password login and open registration; existing accounts auto-link on matching Google email. (Google Calendar OAuth in phase 11 is separate — calendar scope only.)
+- Session and user identity remain the trust boundary for per-user data isolation on all routes.
 
 ---
 
@@ -67,16 +69,16 @@ flowchart LR
   App --> DB[(PostgreSQL)]
   App --> Jira[Jira_Cloud_API]
   App --> Kimai[Kimai_SelfHosted]
-  App --> GitLab[GitLab_API_Phase8]
-  App --> GCal[Google_Calendar_Phase10]
+  App --> GitLab[GitLab_API_Phase9]
+  App --> GCal[Google_Calendar_Phase11]
 ```
 
 | Source | When | API | Credential |
 |--------|------|-----|------------|
 | **Jira Cloud** | MVP (phase 4+) | REST; JQL filtered to current user | Per-user API token |
 | **Kimai** | MVP (phase 6+) | REST; start/stop active timesheet | Per-user token |
-| **GitLab** | Post-MVP (phase 8+) | REST; MRs for review + owned MRs awaiting review | Per-user token |
-| **Google Calendar** | Phase 10+ | OAuth; read upcoming events | Per-user OAuth |
+| **GitLab** | Post-MVP (phase 9+) | REST; MRs for review + owned MRs awaiting review | Per-user token |
+| **Google Calendar** | Phase 11+ | OAuth; read upcoming events | Per-user OAuth |
 | **Internal LLM** | Phase 14+ | Chat UI + todo write-back | Provider TBD |
 
 ---

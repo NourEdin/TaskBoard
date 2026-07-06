@@ -55,7 +55,7 @@ Ordered by value; full rollout order in [roadmap.md](roadmap.md).
 - Multi-channel notifications (Slack, email, browser push).
 - AI-assisted task ranking.
 - Non-engineer RTG staff.
-- Company-wide SSO via Google OAuth — stakeholder-gated; see [roadmap phase 13](roadmap.md) (not MVP).
+- Freshdesk-style external ticketing beyond Jira/GitLab.
 
 ---
 
@@ -73,4 +73,4 @@ Fill in when integrations ship; not blockers for MVP.
 - RTG GitLab host URL.
 - Kimai self-hosted base URL.
 - Internal hostname for deployment (e.g. `taskboard.rtg.internal`).
-- Default stale-review threshold until per-user settings ship (phase 11).
+- Default stale-review threshold until per-user settings ship (phase 12).
