@@ -28,7 +28,7 @@ Concrete choices for RTG TaskBoard. Boundaries and non-goals in [mission.md](mis
 - **Access:** Self-hosted internal URL; TLS at reverse proxy when RTG infra requires it.
 - **Hostname:** Placeholder until ops assigns (e.g. `taskboard.rtg.internal`).
 
-> **GitHub vs GitLab:** This repo and its CI live on **GitHub**. **GitLab** in later phases (8–9) is an external task source (RTG's GitLab instance for MRs) — not where this codebase is hosted.
+> **GitHub vs GitLab:** This repo and its CI live on **GitHub**. **GitLab** in [phase 9](roadmap.md) is an external task source (RTG's GitLab instance for MRs) — not where this codebase is hosted.
 
 ---
 
@@ -42,6 +42,7 @@ PostgreSQL. High-level tables (not full schema):
 | `manual_todos` | User-owned todos |
 | `user_settings` | Stale thresholds, preferences |
 | `integration_credentials` | Encrypted per-user tokens (rows added as integrations land) |
+| `kimai_source_mappings` | Per-user Kimai project/activity mappings by source key (Jira project, GitLab project path) — see [ADR 0002](adr/0002-link-task-sources-to-kimai.md) |
 
 **External tasks:** Fetch on demand for MVP.
 
@@ -77,7 +78,7 @@ flowchart LR
 |--------|------|-----|------------|
 | **Jira Cloud** | MVP (phase 4+) | REST; JQL filtered to current user | Per-user API token |
 | **Kimai** | MVP (phase 6+) | REST; start/stop active timesheet | Per-user token |
-| **GitLab** | Post-MVP (phase 9+) | REST; MRs for review + owned MRs awaiting review | Per-user token |
+| **GitLab** | Post-MVP (phase 9+) | REST; MRs for review + owned MRs awaiting review | Per-user PAT (`read_api`) |
 | **Google Calendar** | Phase 11+ | OAuth; read upcoming events | Per-user OAuth |
 | **Internal LLM** | Phase 14+ | Chat UI + todo write-back | Provider TBD |
 
