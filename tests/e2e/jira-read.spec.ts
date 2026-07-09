@@ -74,8 +74,8 @@ test.describe("jira read", () => {
     await connectJiraMockAndOpenDashboard(page);
     const jira = jiraSection(page);
 
-    await page.getByLabel("Search Jira issues").fill("RTG-42");
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await jira.getByLabel("Search Jira issues").fill("RTG-42");
+    await jira.getByRole("button", { name: "Search", exact: true }).click();
 
     await expect(page).toHaveURL(/jiraSearch=RTG-42/);
     await expect(jira.getByText("RTG-42")).toBeVisible();
@@ -92,14 +92,14 @@ test.describe("jira read", () => {
 
     await expect(jira.getByText("RTG-50")).toBeVisible();
 
-    await page.getByLabel("Search Jira issues").fill("be");
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await jira.getByLabel("Search Jira issues").fill("be");
+    await jira.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/jiraSearch=be/);
     await expect(jira.getByText("RTG-50")).toBeVisible();
     await expect(jira.getByText("RTG-42")).not.toBeVisible();
 
-    await page.getByLabel("Search Jira issues").fill("[BE]");
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await jira.getByLabel("Search Jira issues").fill("[BE]");
+    await jira.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/jiraSearch=%5BBE%5D/);
     await expect(jira.getByText("RTG-50")).toBeVisible();
     await expect(jira.getByText("RTG-42")).not.toBeVisible();

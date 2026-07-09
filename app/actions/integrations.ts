@@ -1,9 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { getGitLabBaseUrl } from "@/lib/gitlab/config";
 import { verifyGitLabToken } from "@/lib/gitlab/client";
+import {
+  E2E_GITLAB_MOCK_HEADER,
+  isE2eGitLabMockRequest,
+  verifyE2eGitLabToken,
+} from "@/lib/gitlab/e2e-mock";
 import {
   deleteCredential,
   getCredential,
@@ -152,7 +158,12 @@ export async function testGitLabTokenAction(
     return { error: "No GitLab token saved. Save a token first." };
   }
 
-  const result = await verifyGitLabToken({ apiToken: token });
+  const requestHeaders = await headers();
+  const result = isE2eGitLabMockRequest(
+    requestHeaders.get(E2E_GITLAB_MOCK_HEADER),
+  )
+    ? verifyE2eGitLabToken()
+    : await verifyGitLabToken({ apiToken: token });
   if (!result.ok) {
     return { error: result.error };
   }

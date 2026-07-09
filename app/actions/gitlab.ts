@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { getGitLabBaseUrl } from "@/lib/gitlab/config";
 import {
@@ -7,6 +8,12 @@ import {
   listGitLabMergeRequests,
   type GitLabMergeRequest,
 } from "@/lib/gitlab/client";
+import {
+  E2E_GITLAB_MOCK_HEADER,
+  fetchE2eGitLabFixture,
+  getE2eGitLabUser,
+  isE2eGitLabMockRequest,
+} from "@/lib/gitlab/e2e-mock";
 import { getCredential } from "@/lib/integration-credentials";
 import {
   sanitizeGitLabListParams,
@@ -43,21 +50,30 @@ export async function loadMoreGitLabMergeRequestsAction(
     return { ok: false, error: "GitLab is not configured." };
   }
 
-  const userResult = await getGitLabUser({ apiToken });
+  const requestHeaders = await headers();
+  const e2eGitLabMock = isE2eGitLabMockRequest(
+    requestHeaders.get(E2E_GITLAB_MOCK_HEADER),
+  );
+
+  const userResult = e2eGitLabMock
+    ? getE2eGitLabUser()
+    : await getGitLabUser({ apiToken });
   if (!userResult.ok) {
     return { ok: false, error: userResult.error };
   }
 
   const params = sanitizeGitLabListParams(listParams, { page: nextPage });
-  const result = await listGitLabMergeRequests({
-    apiToken,
-    userId: userResult.user.id,
-    queue: params.queue,
-    filters: params.filters,
-    search: params.search,
-    sort: params.sort,
-    page: params.page,
-  });
+  const result = e2eGitLabMock
+    ? fetchE2eGitLabFixture(baseUrl, params)
+    : await listGitLabMergeRequests({
+        apiToken,
+        userId: userResult.user.id,
+        queue: params.queue,
+        filters: params.filters,
+        search: params.search,
+        sort: params.sort,
+        page: params.page,
+      });
 
   if (!result.ok) {
     return { ok: false, error: result.error };

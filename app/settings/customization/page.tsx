@@ -36,6 +36,12 @@ import {
   fetchGitLabFilterOptions,
   getGitLabUser,
 } from "@/lib/gitlab/client";
+import {
+  E2E_GITLAB_MOCK_HEADER,
+  fetchE2eGitLabFilterOptions,
+  getE2eGitLabUser,
+  isE2eGitLabMockRequest,
+} from "@/lib/gitlab/e2e-mock";
 import { redirect } from "next/navigation";
 
 function fetchE2eJiraProjects(extraProjectKeys: string[]) {
@@ -62,6 +68,9 @@ export default async function CustomizationSettingsPage() {
   const requestHeaders = await headers();
   const e2eJiraMock = isE2eJiraMockRequest(
     requestHeaders.get(E2E_JIRA_MOCK_HEADER),
+  );
+  const e2eGitLabMock = isE2eGitLabMockRequest(
+    requestHeaders.get(E2E_GITLAB_MOCK_HEADER),
   );
   const e2eKimaiMockHeader = requestHeaders.get(E2E_KIMAI_MOCK_HEADER);
 
@@ -233,9 +242,11 @@ export default async function CustomizationSettingsPage() {
         );
       } else {
         const gitlabApiToken = await getCredential(user.id, "gitlab");
-        const gitlabUserResult =
-          gitlabApiToken &&
-          (await getGitLabUser({ apiToken: gitlabApiToken }));
+        const gitlabUserResult = gitlabApiToken
+          ? e2eGitLabMock
+            ? getE2eGitLabUser()
+            : await getGitLabUser({ apiToken: gitlabApiToken })
+          : null;
 
         if (!gitlabUserResult || !gitlabUserResult.ok) {
           kimaiGitLabContent = (
@@ -246,10 +257,12 @@ export default async function CustomizationSettingsPage() {
             </p>
           );
         } else {
-          const gitlabFilterResult = await fetchGitLabFilterOptions({
-            apiToken: gitlabApiToken!,
-            userId: gitlabUserResult.user.id,
-          });
+          const gitlabFilterResult = e2eGitLabMock
+            ? fetchE2eGitLabFilterOptions(gitlabBaseUrl)
+            : await fetchGitLabFilterOptions({
+                apiToken: gitlabApiToken!,
+                userId: gitlabUserResult.user.id,
+              });
 
           if (!gitlabFilterResult.ok) {
             kimaiGitLabContent = (

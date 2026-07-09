@@ -73,50 +73,50 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 7. Kimai — GitLab task source & source mappings
 
-- [ ] Extend `TimerTaskRef.source` with `"gitlab"`; add optional `gitlabProjectPath`; update `validateTimerTaskRef`, `timerTasksMatch`, and timer row helpers.
-- [ ] Extend `buildTimesheetDescription` for GitLab: `{projectPath}!{iid}: {title}`.
-- [ ] Adopt **source → Kimai** mappings per [ADR 0002](../adr/0002-link-task-sources-to-kimai.md): replace `KimaiProjectMapping` with `KimaiSourceMapping` (`source`, `sourceKey`, `kimaiProjectId`, `kimaiActivityId`); unique `[userId, source, sourceKey]`; migrate existing Jira rows (`source = jira`).
-- [ ] Refactor `lib/kimai-mappings.ts` to source-agnostic CRUD + `resolveKimaiTarget` for `jira` and `gitlab`.
-- [ ] Extend `/settings/customization` with **GitLab project path → Kimai** mapping section (parallel to Jira); lazy-load Kimai activities per project.
-- [ ] Extend `kimai-start-modal.tsx`: show **Remember for this GitLab project** when task `source === "gitlab"`.
-- [ ] Vitest: description builder, resolver for both sources, migration-safe mapping CRUD scoping.
+- [x] Extend `TimerTaskRef.source` with `"gitlab"`; add optional `gitlabProjectPath`; update `validateTimerTaskRef`, `timerTasksMatch`, and timer row helpers.
+- [x] Extend `buildTimesheetDescription` for GitLab: `{projectPath}!{iid}: {title}`.
+- [x] Adopt **source → Kimai** mappings per [ADR 0002](../adr/0002-link-task-sources-to-kimai.md): replace `KimaiProjectMapping` with `KimaiSourceMapping` (`source`, `sourceKey`, `kimaiProjectId`, `kimaiActivityId`); unique `[userId, source, sourceKey]`; migrate existing Jira rows (`source = jira`).
+- [x] Refactor `lib/kimai-mappings.ts` to source-agnostic CRUD + `resolveKimaiTarget` for `jira` and `gitlab`.
+- [x] Extend `/settings/customization` with **GitLab project path → Kimai** mapping section (parallel to Jira); lazy-load Kimai activities per project.
+- [x] Extend `kimai-start-modal.tsx`: show **Remember for this GitLab project** when task `source === "gitlab"`.
+- [x] Vitest: description builder, resolver for both sources, migration-safe mapping CRUD scoping.
 
 ---
 
 ## 8. Kimai timer on GitLab rows
 
-- [ ] Integrate `timer-control-button` into `gitlab-mr-row.tsx` with `TimerTaskRef` built from MR data.
-- [ ] Active-row styling when GitLab MR matches active timer (teal accent per style guide).
-- [ ] Open start modal when no GitLab project mapping exists (same UX as Jira).
-- [ ] Ensure `startTimerAction` accepts `source: "gitlab"` and optional `rememberMapping` for GitLab project path.
+- [x] Integrate `timer-control-button` into `gitlab-mr-row.tsx` with `TimerTaskRef` built from MR data.
+- [x] Active-row styling when GitLab MR matches active timer (teal accent per style guide).
+- [x] Open start modal when no GitLab project mapping exists (same UX as Jira).
+- [x] Ensure `startTimerAction` accepts `source: "gitlab"` and optional `rememberMapping` for GitLab project path.
 
 ---
 
 ## 9. E2E GitLab mock fixture
 
-- [ ] Add `lib/gitlab/e2e-mock.ts` + request header constant `x-playwright-gitlab-mock`.
-- [ ] Mock: `/user`, paginated merge request lists for reviewer and author queues, distinct project paths for filters.
-- [ ] Wire mock in GitLab fetch path when header present and `NODE_ENV !== "production"` (mirror Jira mock).
+- [x] Add `lib/gitlab/e2e-mock.ts` + request header constant `x-playwright-gitlab-mock`.
+- [x] Mock: `/user`, paginated merge request lists for reviewer and author queues, distinct project paths for filters.
+- [x] Wire mock in GitLab fetch path when header present and `NODE_ENV !== "production"` (mirror Jira mock).
 
 ---
 
 ## 10. Automated tests
 
-- [ ] Add `lib/gitlab/client.test.ts` and list-params/query tests.
-- [ ] Extend Kimai unit tests for GitLab source paths.
-- [ ] Add `tests/e2e/gitlab-mrs.spec.ts`: `extraHTTPHeaders` with GitLab mock; cover no-token, save PAT, dashboard list, search/filter/sort/load-more, Kimai play/stop on GitLab row, mapping modal, **Jira Kimai mapping regression after migration**, user isolation.
-- [ ] Verify `docker compose exec app npm test` and `npm run test:e2e` pass.
+- [x] Add `lib/gitlab/client.test.ts` and list-params/query tests.
+- [x] Extend Kimai unit tests for GitLab source paths.
+- [x] Add `tests/e2e/gitlab-mrs.spec.ts`: `extraHTTPHeaders` with GitLab mock; cover no-token, save PAT, dashboard list, search/filter/sort/load-more, Kimai play/stop on GitLab row, mapping modal, **Jira Kimai mapping regression after migration**, user isolation.
+- [x] Verify `docker compose exec app npm test` and `npm run test:e2e` pass.
 
 ---
 
 ## 11. Developer experience
 
-- [ ] Update root [README.md](../../README.md): Phase 9 env vars, GitLab PAT + `read_api` scope, integrations flow, GitLab section behavior, Kimai mapping note for GitLab projects, pointer to this spec.
+- [x] Update root [README.md](../../README.md): Phase 9 env vars, GitLab PAT + `read_api` scope, integrations flow, GitLab section behavior, Kimai mapping note for GitLab projects, pointer to this spec.
 
 ---
 
 ## 12. Smoke verification
 
 - [ ] Walk through every check in [validation.md](validation.md) manually.
-- [ ] Run **phase-security-check** subagent; resolve Critical and Warning findings.
-- [ ] Fix any failures before marking Phase 9 complete.
+- [x] Run **phase-security-check** subagent; resolve Critical and Warning findings.
+- [x] Fix any failures before marking Phase 9 complete.

@@ -1,4 +1,13 @@
+"use client";
+
+import { TimerControlButton } from "@/app/components/timer-control-button";
+import { useKimaiTimer } from "@/app/components/kimai-timer-provider";
 import type { GitLabMergeRequest } from "@/lib/gitlab/client";
+import { getTimerActiveRowClass } from "@/lib/kimai/timer-row";
+import {
+  resolveTimerRowState,
+  timerTaskRefFromGitLabMr,
+} from "@/lib/kimai/timer-task";
 
 type GitLabMrRowProps = {
   mergeRequest: GitLabMergeRequest;
@@ -22,13 +31,29 @@ function formatWipLabel(mergeRequest: GitLabMergeRequest): string | null {
 }
 
 export function GitLabMrRow({ mergeRequest }: GitLabMrRowProps) {
+  const { hasKimaiToken = false, activeTimer = null, onStartWithoutMapping } =
+    useKimaiTimer();
+
+  const task = mergeRequest.projectPath
+    ? timerTaskRefFromGitLabMr({
+        iid: mergeRequest.iid,
+        title: mergeRequest.title,
+        projectPath: mergeRequest.projectPath,
+      })
+    : null;
+  const { isActive, activeTimesheetId } = task
+    ? resolveTimerRowState(task, activeTimer)
+    : { isActive: false };
+
   const reference = mergeRequest.projectPath
     ? `${mergeRequest.projectPath}!${mergeRequest.iid}`
     : `!${mergeRequest.iid}`;
   const wipLabel = formatWipLabel(mergeRequest);
 
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li
+      className={`border-b border-border last:border-b-0 ${getTimerActiveRowClass(isActive)}`}
+    >
       <div className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
           <span className="shrink-0 rounded-[var(--radius)] bg-secondary px-2 py-0.5 text-xs font-medium text-orange-400">
@@ -57,6 +82,15 @@ export function GitLabMrRow({ mergeRequest }: GitLabMrRowProps) {
           ) : null}
           <span>{formatReviewMeta(mergeRequest)}</span>
           {wipLabel ? <span>{wipLabel}</span> : null}
+          {task ? (
+            <TimerControlButton
+              task={task}
+              hasKimaiToken={hasKimaiToken}
+              isActive={isActive}
+              activeTimesheetId={activeTimesheetId}
+              onStartWithoutMapping={onStartWithoutMapping}
+            />
+          ) : null}
         </div>
       </div>
     </li>

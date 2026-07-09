@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { GitLabIcon } from "@/app/components/gitlab-icon";
 import { GitLabListFrame } from "@/app/components/gitlab-list-frame";
 import { GitLabListToolbar } from "@/app/components/gitlab-list-toolbar";
@@ -9,6 +10,13 @@ import {
   getGitLabUser,
   listGitLabMergeRequests,
 } from "@/lib/gitlab/client";
+import {
+  E2E_GITLAB_MOCK_HEADER,
+  fetchE2eGitLabFilterOptions,
+  fetchE2eGitLabFixture,
+  getE2eGitLabUser,
+  isE2eGitLabMockRequest,
+} from "@/lib/gitlab/e2e-mock";
 import { getCredential } from "@/lib/integration-credentials";
 import {
   buildGitLabListQuery,
@@ -56,7 +64,14 @@ export async function GitLabSection({
         </p>
       );
     } else {
-      const userResult = await getGitLabUser({ apiToken });
+      const requestHeaders = await headers();
+      const e2eGitLabMock = isE2eGitLabMockRequest(
+        requestHeaders.get(E2E_GITLAB_MOCK_HEADER),
+      );
+
+      const userResult = e2eGitLabMock
+        ? getE2eGitLabUser()
+        : await getGitLabUser({ apiToken });
 
       if (!userResult.ok) {
         body = (
@@ -65,21 +80,26 @@ export async function GitLabSection({
           </p>
         );
       } else {
-        const [mergeRequestsResult, filterOptionsResult] = await Promise.all([
-          listGitLabMergeRequests({
-            apiToken,
-            userId: userResult.user.id,
-            queue: listParams.queue,
-            filters: listParams.filters,
-            search: listParams.search,
-            sort: listParams.sort,
-            page: listParams.page,
-          }),
-          fetchGitLabFilterOptions({
-            apiToken,
-            userId: userResult.user.id,
-          }),
-        ]);
+        const [mergeRequestsResult, filterOptionsResult] = e2eGitLabMock
+          ? [
+              fetchE2eGitLabFixture(baseUrl, listParams),
+              fetchE2eGitLabFilterOptions(baseUrl),
+            ]
+          : await Promise.all([
+              listGitLabMergeRequests({
+                apiToken,
+                userId: userResult.user.id,
+                queue: listParams.queue,
+                filters: listParams.filters,
+                search: listParams.search,
+                sort: listParams.sort,
+                page: listParams.page,
+              }),
+              fetchGitLabFilterOptions({
+                apiToken,
+                userId: userResult.user.id,
+              }),
+            ]);
 
         if (!mergeRequestsResult.ok) {
           body = (

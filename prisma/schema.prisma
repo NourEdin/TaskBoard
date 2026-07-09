@@ -25,7 +25,7 @@ model User {
   integrationCredentials IntegrationCredential[]
   jiraWaitingColumns     JiraWaitingColumn[]
   focusDismissals        FocusDismissal[]
-  kimaiProjectMappings   KimaiProjectMapping[]
+  kimaiSourceMappings    KimaiSourceMapping[]
 
   @@map("users")
 }
@@ -127,10 +127,11 @@ model FocusDismissal {
   @@map("focus_dismissals")
 }
 
-model KimaiProjectMapping {
+model KimaiSourceMapping {
   id               String   @id @default(cuid())
   userId           String   @map("user_id")
-  jiraProjectKey   String   @map("jira_project_key")
+  source           String
+  sourceKey        String   @map("source_key")
   kimaiProjectId   Int      @map("kimai_project_id")
   kimaiActivityId  Int      @map("kimai_activity_id")
   createdAt        DateTime @default(now()) @map("created_at")
@@ -138,6 +139,6 @@ model KimaiProjectMapping {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, jiraProjectKey])
-  @@map("kimai_project_mappings")
+  @@unique([userId, source, sourceKey])
+  @@map("kimai_source_mappings")
 }

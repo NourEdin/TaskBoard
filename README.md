@@ -17,6 +17,8 @@ cp .env.example .env
 #   AUTH_E2E_GOOGLE_MOCK — leave unset in production; local override defaults to 1 for Playwright Google mock
 #   ENCRYPTION_KEY — 32+ characters (openssl rand -base64 32)
 #   JIRA_SITE_URL — your Jira Cloud site, e.g. https://your-org.atlassian.net (no trailing slash)
+#   KIMAI_BASE_URL — your Kimai instance (no trailing slash)
+#   GITLAB_BASE_URL — your GitLab instance, e.g. https://gitlab.com (no trailing slash)
 ```
 
 ### Google OAuth setup (optional but recommended)
@@ -31,7 +33,7 @@ cp .env.example .env
 
 Password registration and login stay available at `/register` and `/login` regardless of whether Google is configured.
 
-E2E tests use a server-side fixture and do not require a special `JIRA_SITE_URL`; set your real org URL for manual Jira validation.
+E2E tests use server-side fixtures and do not require real Jira, Kimai, or GitLab credentials; set your real org URLs for manual validation.
 
 First run (builds images):
 
@@ -59,19 +61,23 @@ Production-like run (built image, `npm start`, no bind mount):
 docker compose -f docker-compose.yml up --build
 ```
 
-### Auth, todos, and Jira
+### Auth, todos, Jira, Kimai, and GitLab
 
 1. Open **http://localhost:3000** (or `http://localhost:<APP_PORT>` if you changed `APP_PORT` in `.env`) — unauthenticated visitors are redirected to `/login`.
 2. Sign in with either method:
    - **Email/password** — **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part. Then sign in on `/login`.
    - **Google** — click **Sign in with Google** on `/login` (requires `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`). Google must report a verified email; existing password accounts auto-link when that verified email matches.
-3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Top Priority** placeholder section, a **My Checklist** section with your personal todo list, and a **Jira** section below.
+3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Top Priority** placeholder section, a **My Checklist** section with your personal todo list, **Jira**, **Kimai**, and **GitLab** sections.
 4. **Add todos** in the My Checklist section; toggle complete, edit the title inline, or delete rows.
-5. Open the **profile dropdown** (signed-in label in the top nav) → **Integrations** to save your Jira API token. The Jira site URL comes from `JIRA_SITE_URL` (ops-configured); auth uses your Task Board login email plus the token.
-6. Reload `/` — assigned open Jira issues appear in the Jira section (fetched on page load).
-7. **Sign out** from the profile dropdown clears the session and returns to `/login`.
+5. Open the **profile dropdown** (signed-in label in the top nav) → **Integrations** to save API tokens:
+   - **Jira** — site URL from `JIRA_SITE_URL` (ops-configured); auth uses your Task Board login email plus the token.
+   - **Kimai** — base URL from `KIMAI_BASE_URL`; personal access token with timesheet permissions.
+   - **GitLab** — base URL from `GITLAB_BASE_URL`; personal access token with the **`read_api`** scope. Use **Test connection** after saving to confirm profile and merge-request list access.
+6. Reload `/` — assigned open Jira issues, recent Kimai timesheets, and open GitLab merge requests (pending your review or created by you) appear in their sections.
+7. **Kimai mappings** — on `/settings/customization`, map Jira projects and GitLab project paths to default Kimai project/activity pairs. Timer controls on Jira and GitLab rows use these defaults; unmapped sources prompt a start modal with an optional **Remember** checkbox.
+8. **Sign out** from the profile dropdown clears the session and returns to `/login`.
 
-Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts, OAuth accounts, manual todos, and encrypted integration credentials persist via Prisma (`users`, `accounts`, `sessions`, `manual_todos`, `integration_credentials` tables).
+Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts, OAuth accounts, manual todos, encrypted integration credentials, and Kimai source mappings persist via Prisma.
 
 ### Automated tests
 
@@ -82,7 +88,7 @@ docker compose exec app npm test
 docker compose exec app npm run test:e2e
 ```
 
-E2E Jira tests use a server-side fixture (`x-playwright-jira-mock` header) — no real Jira account or special `JIRA_SITE_URL` required in CI.
+E2E tests use server-side fixtures (`x-playwright-jira-mock`, `x-playwright-kimai-mock`, `x-playwright-gitlab-mock` headers) — no real Jira, Kimai, or GitLab accounts required in CI.
 
 Playwright browser binaries are stored in the `app-playwright-browsers` named volume (via `PLAYWRIGHT_BROWSERS_PATH`), so they survive container rebuilds. Install Chromium once per fresh volume (if E2E fails with a missing-browser error):
 
@@ -90,7 +96,7 @@ Playwright browser binaries are stored in the `app-playwright-browsers` named vo
 docker compose exec app npx playwright install chromium
 ```
 
-Phase 8 spec: [specs/2026-07-06-google-auth/](specs/2026-07-06-google-auth/) · Phase 6 Kimai: [specs/2026-06-25-kimai-timer/](specs/2026-06-25-kimai-timer/) · Phase 5 focus: [specs/2026-06-24-priority-rules-jira/](specs/2026-06-24-priority-rules-jira/) · Phase 4 Jira: [specs/2026-06-23-jira-read/](specs/2026-06-23-jira-read/) · Phase 3 shell: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
+Phase 9 GitLab MRs: [specs/2026-07-09-gitlab-mrs/](specs/2026-07-09-gitlab-mrs/) · Phase 8 Google auth: [specs/2026-07-06-google-auth/](specs/2026-07-06-google-auth/) · Phase 6 Kimai: [specs/2026-06-25-kimai-timer/](specs/2026-06-25-kimai-timer/) · Phase 5 focus: [specs/2026-06-24-priority-rules-jira/](specs/2026-06-24-priority-rules-jira/) · Phase 4 Jira: [specs/2026-06-23-jira-read/](specs/2026-06-23-jira-read/) · Phase 3 shell: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
 
 ## Deployment (Netlify + Supabase)
 
@@ -122,6 +128,7 @@ Never run `prisma migrate dev` against Supabase.
 | `ENCRYPTION_KEY` | `openssl rand -base64 32` |
 | `JIRA_SITE_URL` | Your Jira Cloud site (no trailing slash) |
 | `KIMAI_BASE_URL` | Public Kimai URL (optional; internal hosts won't work from Netlify) |
+| `GITLAB_BASE_URL` | Your GitLab instance (no trailing slash) |
 
 Build settings are in `netlify.toml`: each deploy runs `prisma migrate deploy` then `npm run build` (Node 20).
 

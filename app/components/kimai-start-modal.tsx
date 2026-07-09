@@ -19,6 +19,49 @@ type KimaiStartModalProps = {
   onClose: () => void;
 };
 
+function TaskContextSummary({ task }: { task: TimerTaskRef }) {
+  const title = task.label.trim() || "Untitled";
+
+  if (task.source === "gitlab") {
+    const reference = task.gitlabProjectPath
+      ? `${task.gitlabProjectPath}${task.externalId}`
+      : task.externalId;
+
+    return (
+      <div className="mt-3 rounded-[var(--radius)] border border-border bg-muted/30 px-3 py-2.5 text-sm">
+        <p className="font-medium text-foreground">
+          <span className="text-orange-400">GitLab</span>
+          <span className="text-muted-foreground"> · </span>
+          <span className="break-all">{reference}</span>
+        </p>
+        <p className="mt-1 break-words text-muted-foreground">{title}</p>
+      </div>
+    );
+  }
+
+  if (task.source === "jira") {
+    return (
+      <div className="mt-3 rounded-[var(--radius)] border border-border bg-muted/30 px-3 py-2.5 text-sm">
+        <p className="font-medium text-foreground">
+          <span className="text-blue-400">Jira</span>
+          <span className="text-muted-foreground"> · </span>
+          <span>{task.externalId}</span>
+          {task.jiraProjectKey ? (
+            <span className="text-muted-foreground"> ({task.jiraProjectKey})</span>
+          ) : null}
+        </p>
+        <p className="mt-1 break-words text-muted-foreground">{title}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 rounded-[var(--radius)] border border-border bg-muted/30 px-3 py-2.5 text-sm">
+      <p className="break-words font-medium text-foreground">{title}</p>
+    </div>
+  );
+}
+
 export function KimaiStartModal({
   task,
   kimaiProjects: initialProjects,
@@ -41,7 +84,12 @@ export function KimaiStartModal({
     task.source === "gitlab"
       ? "Remember for this GitLab project"
       : "Remember for this Jira project";
-  const label = task.label.trim() || "task";
+  const taskIntroLabel =
+    task.source === "gitlab"
+      ? "this merge request"
+      : task.source === "jira"
+        ? "this issue"
+        : "this task";
 
   useEffect(() => {
     startLoadOptions(async () => {
@@ -147,9 +195,9 @@ export function KimaiStartModal({
           Start timer
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose a Kimai project and activity for{" "}
-          <span className="font-medium text-foreground">{label}</span>.
+          Choose a Kimai project and activity for {taskIntroLabel}.
         </p>
+        <TaskContextSummary task={task} />
 
         {isLoadingOptions ? (
           <p className="mt-5 text-sm text-muted-foreground" role="status">

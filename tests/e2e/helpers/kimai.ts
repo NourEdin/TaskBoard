@@ -109,9 +109,12 @@ export async function saveKimaiMapping(
   await page.goto("/settings/customization");
   await expect(page).toHaveURL("/settings/customization", { timeout: 15_000 });
 
-  const jiraProjectSelect = page.getByLabel("Jira project for mapping 1");
+  const section = page.locator(
+    'section[aria-labelledby="kimai-jira-mappings-heading"]',
+  );
+  const jiraProjectSelect = section.getByLabel("Jira project for mapping 1");
   if (!(await jiraProjectSelect.isVisible())) {
-    const addMappingButton = page.getByRole("button", { name: "Add mapping" });
+    const addMappingButton = section.getByRole("button", { name: "Add mapping" });
     await expect(addMappingButton).toBeVisible();
     await addMappingButton.click();
     await expect(jiraProjectSelect).toBeVisible();
@@ -120,16 +123,16 @@ export async function saveKimaiMapping(
   await jiraProjectSelect.selectOption({
     label: jiraProjectLabel,
   });
-  await page.getByLabel("Kimai project for mapping 1").selectOption({
+  await section.getByLabel("Kimai project for mapping 1").selectOption({
     label: kimaiProjectName,
   });
-  await page.getByLabel("Kimai activity for mapping 1").selectOption(
+  await section.getByLabel("Kimai activity for mapping 1").selectOption(
     {
       label: kimaiActivityName,
     },
     { timeout: 15_000 },
   );
-  await page.getByRole("button", { name: "Save mappings" }).click();
+  await section.getByRole("button", { name: "Save mappings" }).click();
   await expect(page.getByText("Kimai mappings saved.")).toBeVisible({
     timeout: 15_000,
   });
@@ -141,10 +144,12 @@ export async function fillAndConfirmKimaiStartModal(
     projectName = "Internal",
     activityName = "Development",
     remember = false,
+    rememberFor = "jira",
   }: {
     projectName?: string;
     activityName?: string;
     remember?: boolean;
+    rememberFor?: "jira" | "gitlab";
   } = {},
 ) {
   const dialog = page.getByRole("dialog", { name: "Start timer" });
@@ -155,13 +160,43 @@ export async function fillAndConfirmKimaiStartModal(
     { timeout: 15_000 },
   );
   if (remember) {
-    await page
-      .getByRole("checkbox", { name: "Remember for this Jira project" })
-      .check();
+    const rememberLabel =
+      rememberFor === "gitlab"
+        ? "Remember for this GitLab project"
+        : "Remember for this Jira project";
+    await page.getByRole("checkbox", { name: rememberLabel }).check();
   }
   await dialog.getByRole("button", { name: "Start timer" }).click();
   await expect(dialog).not.toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("active-timer-banner")).toBeVisible({
     timeout: 15_000,
   });
+}
+
+export async function connectKimaiAndGitLabMock(
+  page: Page,
+  kimaiToken = "test-kimai-token",
+  gitlabToken = "test-gitlab-token",
+) {
+  await connectKimaiMock(page, kimaiToken);
+  const gitlabIntegrations = page.locator(
+    'section[aria-labelledby="gitlab-integration-heading"]',
+  );
+  await gitlabIntegrations
+    .getByLabel("GitLab personal access token")
+    .fill(gitlabToken);
+  await gitlabIntegrations.getByRole("button", { name: "Save token" }).click();
+  await expect(page.getByText("GitLab API token saved.")).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+export async function connectKimaiAndGitLabMockAndOpenDashboard(
+  page: Page,
+  kimaiToken = "test-kimai-token",
+  gitlabToken = "test-gitlab-token",
+) {
+  await connectKimaiAndGitLabMock(page, kimaiToken, gitlabToken);
+  await page.goto("/");
+  await stopActiveTimerIfPresent(page);
 }

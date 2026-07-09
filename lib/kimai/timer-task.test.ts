@@ -166,6 +166,25 @@ describe("resolveTimerRowState", () => {
       }),
     ).toEqual({ isActive: false });
   });
+
+  it("marks a GitLab MR row active when the active timer task matches", () => {
+    const task = timerTaskRefFromGitLabMr({
+      iid: 42,
+      title: "Fix login",
+      projectPath: "group/service",
+    });
+
+    expect(
+      resolveTimerRowState(task, {
+        timesheetId: 12,
+        label: "Fix login",
+        begin: "2026-06-25T10:00:00+0200",
+        elapsedSeconds: 10,
+        elapsedComputedAt: "2026-06-25T10:00:10+0200",
+        task,
+      }),
+    ).toEqual({ isActive: true, activeTimesheetId: 12 });
+  });
 });
 
 describe("timerTaskRefFromGitLabMr", () => {
