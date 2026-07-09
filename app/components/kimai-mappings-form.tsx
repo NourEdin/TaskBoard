@@ -3,29 +3,33 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  saveGitLabKimaiMappingsAction,
   saveKimaiMappingsAction,
   type CustomizationActionState,
 } from "@/app/actions/customization";
 import { loadKimaiActivitiesForProjectAction } from "@/app/actions/kimai";
 import type { KimaiActivity, KimaiProject } from "@/lib/kimai/types";
+import type { KimaiSource } from "@/lib/kimai-mappings";
 
-type JiraProjectOption = {
-  projectKey: string;
-  projectName: string;
+type SourceOption = {
+  key: string;
+  label: string;
 };
 
 type KimaiMappingRow = {
   id: string;
-  jiraProjectKey: string;
+  sourceKey: string;
   kimaiProjectId: string;
   kimaiActivityId: string;
 };
 
-type KimaiMappingsFormProps = {
-  jiraProjects: JiraProjectOption[];
+type KimaiSourceMappingsFormProps = {
+  source: KimaiSource;
+  sourceLabel: string;
+  sourceOptions: SourceOption[];
   kimaiProjects: KimaiProject[];
   initialMappings: Array<{
-    jiraProjectKey: string;
+    sourceKey: string;
     kimaiProjectId: number;
     kimaiActivityId: number;
   }>;
@@ -44,15 +48,15 @@ function createRowId() {
 }
 
 function mappingRowValue(row: KimaiMappingRow) {
-  return `${row.jiraProjectKey}|${row.kimaiProjectId}|${row.kimaiActivityId}`;
+  return `${row.sourceKey}|${row.kimaiProjectId}|${row.kimaiActivityId}`;
 }
 
 function toInitialRows(
-  initialMappings: KimaiMappingsFormProps["initialMappings"],
+  initialMappings: KimaiSourceMappingsFormProps["initialMappings"],
 ): KimaiMappingRow[] {
   return initialMappings.map((mapping) => ({
     id: createRowId(),
-    jiraProjectKey: mapping.jiraProjectKey,
+    sourceKey: mapping.sourceKey,
     kimaiProjectId: String(mapping.kimaiProjectId),
     kimaiActivityId: String(mapping.kimaiActivityId),
   }));
@@ -60,19 +64,31 @@ function toInitialRows(
 
 function isRowComplete(row: KimaiMappingRow) {
   return (
-    row.jiraProjectKey.trim() !== "" &&
+    row.sourceKey.trim() !== "" &&
     row.kimaiProjectId.trim() !== "" &&
     row.kimaiActivityId.trim() !== ""
   );
 }
 
-export function KimaiMappingsForm({
-  jiraProjects,
+function formActionForSource(source: KimaiSource) {
+  return source === "gitlab"
+    ? saveGitLabKimaiMappingsAction
+    : saveKimaiMappingsAction;
+}
+
+function hiddenFieldNameForSource(source: KimaiSource) {
+  return source === "gitlab" ? "gitlabKimaiMappingRow" : "kimaiMappingRow";
+}
+
+export function KimaiSourceMappingsForm({
+  source,
+  sourceLabel,
+  sourceOptions,
   kimaiProjects,
   initialMappings,
-}: KimaiMappingsFormProps) {
+}: KimaiSourceMappingsFormProps) {
   const [state, formAction, pending] = useActionState(
-    saveKimaiMappingsAction,
+    formActionForSource(source),
     initialState,
   );
   const [rows, setRows] = useState<KimaiMappingRow[]>(() =>
@@ -86,6 +102,7 @@ export function KimaiMappingsForm({
   );
   const [activityLoadError, setActivityLoadError] = useState<string | null>(null);
   const pendingLoadsRef = useRef<Set<number>>(new Set());
+  const hiddenFieldName = hiddenFieldNameForSource(source);
 
   async function ensureProjectActivities(projectId: number) {
     if (pendingLoadsRef.current.has(projectId)) {
@@ -142,8 +159,8 @@ export function KimaiMappingsForm({
     }
   }, [rows]);
 
-  const usedJiraProjectKeys = new Set(
-    rows.map((row) => row.jiraProjectKey).filter(Boolean),
+  const usedSourceKeys = new Set(
+    rows.map((row) => row.sourceKey).filter(Boolean),
   );
 
   function updateRow(rowId: string, patch: Partial<KimaiMappingRow>) {
@@ -178,7 +195,7 @@ export function KimaiMappingsForm({
       ...currentRows,
       {
         id: createRowId(),
-        jiraProjectKey: "",
+        sourceKey: "",
         kimaiProjectId: "",
         kimaiActivityId: "",
       },
@@ -195,7 +212,7 @@ export function KimaiMappingsForm({
     <form action={formAction} className="space-y-6">
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No mappings yet. Add a row to link a Jira project to Kimai project and
+          No mappings yet. Add a row to link a {sourceLabel} to Kimai project and
           activity.
         </p>
       ) : (
@@ -221,29 +238,29 @@ export function KimaiMappingsForm({
                 </legend>
                 <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <label className="space-y-1 text-sm">
-                    <span className="font-medium">Jira project</span>
+                    <span className="font-medium">{sourceLabel}</span>
                     <select
-                      value={row.jiraProjectKey}
+                      value={row.sourceKey}
                       onChange={(event) =>
                         updateRow(row.id, {
-                          jiraProjectKey: event.target.value,
+                          sourceKey: event.target.value,
                         })
                       }
                       className={controlClassName}
-                      aria-label={`Jira project for mapping ${index + 1}`}
+                      aria-label={`${sourceLabel} for mapping ${index + 1}`}
                     >
                       <option value="">Select project</option>
-                      {jiraProjects.map((project) => {
+                      {sourceOptions.map((option) => {
                         const isUsedElsewhere =
-                          usedJiraProjectKeys.has(project.projectKey) &&
-                          row.jiraProjectKey !== project.projectKey;
+                          usedSourceKeys.has(option.key) &&
+                          row.sourceKey !== option.key;
                         return (
                           <option
-                            key={project.projectKey}
-                            value={project.projectKey}
+                            key={option.key}
+                            value={option.key}
                             disabled={isUsedElsewhere}
                           >
-                            {project.projectName} ({project.projectKey})
+                            {option.label}
                           </option>
                         );
                       })}
@@ -316,7 +333,7 @@ export function KimaiMappingsForm({
         <input
           key={row.id}
           type="hidden"
-          name="kimaiMappingRow"
+          name={hiddenFieldName}
           value={mappingRowValue(row)}
         />
       ))}
@@ -352,6 +369,69 @@ export function KimaiMappingsForm({
         ) : null}
       </div>
     </form>
+  );
+}
+
+/** @deprecated Use KimaiSourceMappingsForm with source="jira" */
+export function KimaiMappingsForm({
+  jiraProjects,
+  kimaiProjects,
+  initialMappings,
+}: {
+  jiraProjects: Array<{ projectKey: string; projectName: string }>;
+  kimaiProjects: KimaiProject[];
+  initialMappings: Array<{
+    jiraProjectKey: string;
+    kimaiProjectId: number;
+    kimaiActivityId: number;
+  }>;
+}) {
+  return (
+    <KimaiSourceMappingsForm
+      source="jira"
+      sourceLabel="Jira project"
+      sourceOptions={jiraProjects.map((project) => ({
+        key: project.projectKey,
+        label: `${project.projectName} (${project.projectKey})`,
+      }))}
+      kimaiProjects={kimaiProjects}
+      initialMappings={initialMappings.map((mapping) => ({
+        sourceKey: mapping.jiraProjectKey,
+        kimaiProjectId: mapping.kimaiProjectId,
+        kimaiActivityId: mapping.kimaiActivityId,
+      }))}
+    />
+  );
+}
+
+export function GitLabKimaiMappingsForm({
+  gitlabProjectPaths,
+  kimaiProjects,
+  initialMappings,
+}: {
+  gitlabProjectPaths: string[];
+  kimaiProjects: KimaiProject[];
+  initialMappings: Array<{
+    gitlabProjectPath: string;
+    kimaiProjectId: number;
+    kimaiActivityId: number;
+  }>;
+}) {
+  return (
+    <KimaiSourceMappingsForm
+      source="gitlab"
+      sourceLabel="GitLab project"
+      sourceOptions={gitlabProjectPaths.map((path) => ({
+        key: path,
+        label: path,
+      }))}
+      kimaiProjects={kimaiProjects}
+      initialMappings={initialMappings.map((mapping) => ({
+        sourceKey: mapping.gitlabProjectPath,
+        kimaiProjectId: mapping.kimaiProjectId,
+        kimaiActivityId: mapping.kimaiActivityId,
+      }))}
+    />
   );
 }
 
@@ -409,6 +489,45 @@ export function KimaiMappingsJiraEmptyState({ hasToken }: { hasToken: boolean })
     <p className="text-sm text-muted-foreground">
       No open issues are assigned to you in Jira, so there are no projects to map
       yet.
+    </p>
+  );
+}
+
+export function KimaiMappingsGitLabEmptyState({
+  hasToken,
+  hasBaseUrl,
+}: {
+  hasToken: boolean;
+  hasBaseUrl: boolean;
+}) {
+  if (!hasBaseUrl) {
+    return (
+      <p className="text-sm text-destructive" role="alert">
+        GITLAB_BASE_URL is not set. Your administrator must configure it before
+        GitLab mappings can be managed.
+      </p>
+    );
+  }
+
+  if (!hasToken) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Connect GitLab to choose which projects to map.{" "}
+        <Link
+          href="/settings/integrations"
+          className="font-medium text-primary hover:underline"
+        >
+          Add your API token
+        </Link>
+        .
+      </p>
+    );
+  }
+
+  return (
+    <p className="text-sm text-muted-foreground">
+      No merge requests are assigned to you in GitLab, so there are no projects to
+      map yet.
     </p>
   );
 }

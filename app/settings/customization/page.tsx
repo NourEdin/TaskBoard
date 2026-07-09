@@ -6,8 +6,10 @@ import {
   JiraWaitingColumnsForm,
 } from "@/app/components/jira-waiting-columns-form";
 import {
+  GitLabKimaiMappingsForm,
   KimaiMappingsEmptyState,
   KimaiMappingsForm,
+  KimaiMappingsGitLabEmptyState,
   KimaiMappingsJiraEmptyState,
 } from "@/app/components/kimai-mappings-form";
 import { getCurrentUser } from "@/lib/auth";
@@ -29,6 +31,11 @@ import {
   E2E_KIMAI_MOCK_HEADER,
 } from "@/lib/kimai/e2e-mock";
 import { listMappings } from "@/lib/kimai-mappings";
+import { getGitLabBaseUrl } from "@/lib/gitlab/config";
+import {
+  fetchGitLabFilterOptions,
+  getGitLabUser,
+} from "@/lib/gitlab/client";
 import { redirect } from "next/navigation";
 
 function fetchE2eJiraProjects(extraProjectKeys: string[]) {
@@ -58,16 +65,25 @@ export default async function CustomizationSettingsPage() {
   );
   const e2eKimaiMockHeader = requestHeaders.get(E2E_KIMAI_MOCK_HEADER);
 
-  const [hasJiraToken, hasKimaiToken, savedColumns, savedMappings] =
-    await Promise.all([
-      hasCredential(user.id, "jira"),
-      hasCredential(user.id, "kimai"),
-      getWaitingColumns(user.id),
-      listMappings(user.id),
-    ]);
+  const [
+    hasJiraToken,
+    hasKimaiToken,
+    hasGitLabToken,
+    savedColumns,
+    savedJiraMappings,
+    savedGitLabMappings,
+  ] = await Promise.all([
+    hasCredential(user.id, "jira"),
+    hasCredential(user.id, "kimai"),
+    hasCredential(user.id, "gitlab"),
+    getWaitingColumns(user.id),
+    listMappings(user.id, "jira"),
+    listMappings(user.id, "gitlab"),
+  ]);
 
   const siteUrl = getJiraSiteUrl();
   const kimaiBaseUrl = getKimaiBaseUrl();
+  const gitlabBaseUrl = getGitLabBaseUrl();
   const label = user.name ?? user.email;
 
   const savedProjectKeys = [
@@ -76,8 +92,11 @@ export default async function CustomizationSettingsPage() {
   const selectedKeys = new Set(
     savedColumns.map((column) => `${column.projectKey}|${column.statusName}`),
   );
-  const savedMappingProjectKeys = savedMappings.map(
-    (mapping) => mapping.jiraProjectKey,
+  const savedJiraMappingProjectKeys = savedJiraMappings.map(
+    (mapping) => mapping.sourceKey,
+  );
+  const savedGitLabMappingProjectPaths = savedGitLabMappings.map(
+    (mapping) => mapping.sourceKey,
   );
 
   let projectsContent: React.ReactNode;
@@ -119,15 +138,18 @@ export default async function CustomizationSettingsPage() {
     }
   }
 
-  let kimaiContent: React.ReactNode;
+  let kimaiJiraContent: React.ReactNode;
+  let kimaiGitLabContent: React.ReactNode;
 
   if (!hasKimaiToken || !kimaiBaseUrl) {
-    kimaiContent = (
+    const emptyState = (
       <KimaiMappingsEmptyState
         hasKimaiToken={hasKimaiToken}
         hasKimaiBaseUrl={Boolean(kimaiBaseUrl)}
       />
     );
+    kimaiJiraContent = emptyState;
+    kimaiGitLabContent = emptyState;
   } else {
     const kimaiApiToken = await getCredential(user.id, "kimai");
     const kimaiOptions =
@@ -138,64 +160,127 @@ export default async function CustomizationSettingsPage() {
       }));
 
     if (!kimaiOptions || !kimaiOptions.ok) {
-      kimaiContent = (
+      const errorContent = (
         <p className="text-sm text-destructive" role="alert">
           {kimaiOptions && !kimaiOptions.ok
             ? kimaiOptions.error
             : "Could not load Kimai projects and activities."}
         </p>
       );
-    } else if (!hasJiraToken || !siteUrl) {
-      kimaiContent = (
-        <KimaiMappingsJiraEmptyState hasToken={hasJiraToken && Boolean(siteUrl)} />
-      );
+      kimaiJiraContent = errorContent;
+      kimaiGitLabContent = errorContent;
     } else {
-      const jiraApiToken = await getCredential(user.id, "jira");
-      const jiraProjectsResult =
-        jiraApiToken &&
-        (e2eJiraMock
-          ? fetchE2eJiraProjects(savedMappingProjectKeys)
-          : await fetchAssignedOpenProjects({
-              siteUrl,
-              email: user.email,
-              apiToken: jiraApiToken,
-            }));
-
-      if (!jiraProjectsResult || !jiraProjectsResult.ok) {
-        kimaiContent = (
-          <p className="text-sm text-destructive" role="alert">
-            {jiraProjectsResult && !jiraProjectsResult.ok
-              ? jiraProjectsResult.error
-              : "Could not load Jira projects."}
-          </p>
+      if (!hasJiraToken || !siteUrl) {
+        kimaiJiraContent = (
+          <KimaiMappingsJiraEmptyState hasToken={hasJiraToken && Boolean(siteUrl)} />
         );
-      } else if (jiraProjectsResult.projects.length === 0) {
-        kimaiContent = <KimaiMappingsJiraEmptyState hasToken={true} />;
       } else {
-        const jiraProjects = [...jiraProjectsResult.projects];
-        for (const projectKey of savedMappingProjectKeys) {
-          if (!jiraProjects.some((project) => project.projectKey === projectKey)) {
-            jiraProjects.push({
-              projectKey,
-              projectName: projectKey,
-            });
-          }
-        }
-        jiraProjects.sort((left, right) =>
-          left.projectKey.localeCompare(right.projectKey),
-        );
+        const jiraApiToken = await getCredential(user.id, "jira");
+        const jiraProjectsResult =
+          jiraApiToken &&
+          (e2eJiraMock
+            ? fetchE2eJiraProjects(savedJiraMappingProjectKeys)
+            : await fetchAssignedOpenProjects({
+                siteUrl,
+                email: user.email,
+                apiToken: jiraApiToken,
+              }));
 
-        kimaiContent = (
-          <KimaiMappingsForm
-            jiraProjects={jiraProjects}
-            kimaiProjects={kimaiOptions.projects}
-            initialMappings={savedMappings.map((mapping) => ({
-              jiraProjectKey: mapping.jiraProjectKey,
-              kimaiProjectId: mapping.kimaiProjectId,
-              kimaiActivityId: mapping.kimaiActivityId,
-            }))}
+        if (!jiraProjectsResult || !jiraProjectsResult.ok) {
+          kimaiJiraContent = (
+            <p className="text-sm text-destructive" role="alert">
+              {jiraProjectsResult && !jiraProjectsResult.ok
+                ? jiraProjectsResult.error
+                : "Could not load Jira projects."}
+            </p>
+          );
+        } else if (jiraProjectsResult.projects.length === 0) {
+          kimaiJiraContent = <KimaiMappingsJiraEmptyState hasToken={true} />;
+        } else {
+          const jiraProjects = [...jiraProjectsResult.projects];
+          for (const projectKey of savedJiraMappingProjectKeys) {
+            if (!jiraProjects.some((project) => project.projectKey === projectKey)) {
+              jiraProjects.push({
+                projectKey,
+                projectName: projectKey,
+              });
+            }
+          }
+          jiraProjects.sort((left, right) =>
+            left.projectKey.localeCompare(right.projectKey),
+          );
+
+          kimaiJiraContent = (
+            <KimaiMappingsForm
+              jiraProjects={jiraProjects}
+              kimaiProjects={kimaiOptions.projects}
+              initialMappings={savedJiraMappings.map((mapping) => ({
+                jiraProjectKey: mapping.sourceKey,
+                kimaiProjectId: mapping.kimaiProjectId,
+                kimaiActivityId: mapping.kimaiActivityId,
+              }))}
+            />
+          );
+        }
+      }
+
+      if (!hasGitLabToken || !gitlabBaseUrl) {
+        kimaiGitLabContent = (
+          <KimaiMappingsGitLabEmptyState
+            hasToken={hasGitLabToken && Boolean(gitlabBaseUrl)}
+            hasBaseUrl={Boolean(gitlabBaseUrl)}
           />
         );
+      } else {
+        const gitlabApiToken = await getCredential(user.id, "gitlab");
+        const gitlabUserResult =
+          gitlabApiToken &&
+          (await getGitLabUser({ apiToken: gitlabApiToken }));
+
+        if (!gitlabUserResult || !gitlabUserResult.ok) {
+          kimaiGitLabContent = (
+            <p className="text-sm text-destructive" role="alert">
+              {gitlabUserResult && !gitlabUserResult.ok
+                ? gitlabUserResult.error
+                : "Could not load GitLab account."}
+            </p>
+          );
+        } else {
+          const gitlabFilterResult = await fetchGitLabFilterOptions({
+            apiToken: gitlabApiToken!,
+            userId: gitlabUserResult.user.id,
+          });
+
+          if (!gitlabFilterResult.ok) {
+            kimaiGitLabContent = (
+              <p className="text-sm text-destructive" role="alert">
+                {gitlabFilterResult.error}
+              </p>
+            );
+          } else if (gitlabFilterResult.projectPaths.length === 0) {
+            kimaiGitLabContent = <KimaiMappingsGitLabEmptyState hasToken={true} hasBaseUrl={true} />;
+          } else {
+            const gitlabProjectPaths = [...gitlabFilterResult.projectPaths];
+            for (const projectPath of savedGitLabMappingProjectPaths) {
+              if (!gitlabProjectPaths.includes(projectPath)) {
+                gitlabProjectPaths.push(projectPath);
+              }
+            }
+            gitlabProjectPaths.sort((left, right) => left.localeCompare(right));
+
+            kimaiGitLabContent = (
+              <GitLabKimaiMappingsForm
+                gitlabProjectPaths={gitlabProjectPaths}
+                kimaiProjects={kimaiOptions.projects}
+                initialMappings={savedGitLabMappings.map((mapping) => ({
+                  gitlabProjectPath: mapping.sourceKey,
+                  kimaiProjectId: mapping.kimaiProjectId,
+                  kimaiActivityId: mapping.kimaiActivityId,
+                }))}
+              />
+            );
+          }
+        }
       }
     }
   }
@@ -242,14 +327,14 @@ export default async function CustomizationSettingsPage() {
       </section>
 
       <section
-        aria-labelledby="kimai-mappings-heading"
+        aria-labelledby="kimai-jira-mappings-heading"
         className="rounded-[var(--radius)] border border-border bg-card p-6"
       >
         <h2
-          id="kimai-mappings-heading"
+          id="kimai-jira-mappings-heading"
           className="font-display text-lg font-semibold"
         >
-          Kimai time tracking
+          Kimai — Jira project mappings
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Map each Jira project to a default Kimai project and activity. Timer
@@ -261,7 +346,30 @@ export default async function CustomizationSettingsPage() {
           </Link>
           .
         </p>
-        <div className="mt-6">{kimaiContent}</div>
+        <div className="mt-6">{kimaiJiraContent}</div>
+      </section>
+
+      <section
+        aria-labelledby="kimai-gitlab-mappings-heading"
+        className="rounded-[var(--radius)] border border-border bg-card p-6"
+      >
+        <h2
+          id="kimai-gitlab-mappings-heading"
+          className="font-display text-lg font-semibold"
+        >
+          Kimai — GitLab project mappings
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Map each GitLab project path to a default Kimai project and activity.
+          Timer controls on GitLab merge request rows use these defaults; unmapped
+          projects prompt you to choose project and activity when starting a timer.
+          Mappings are saved per user. API tokens stay on{" "}
+          <Link href="/settings/integrations" className="text-primary hover:underline">
+            Integrations
+          </Link>
+          .
+        </p>
+        <div className="mt-6">{kimaiGitLabContent}</div>
       </section>
     </AuthenticatedLayout>
   );

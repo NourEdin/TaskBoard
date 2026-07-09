@@ -1,9 +1,10 @@
 /** Task identity for timer start/stop and active-timer display. */
 export type TimerTaskRef = {
-  source: "jira" | "manual";
+  source: "jira" | "manual" | "gitlab";
   externalId: string;
   label: string;
   jiraProjectKey?: string;
+  gitlabProjectPath?: string;
 };
 
 export type KimaiProject = {

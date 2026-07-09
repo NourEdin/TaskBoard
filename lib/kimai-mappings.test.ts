@@ -10,7 +10,7 @@ import {
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    kimaiProjectMapping: {
+    kimaiSourceMapping: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
       upsert: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 const mockedPrisma = prisma as unknown as {
-  kimaiProjectMapping: {
+  kimaiSourceMapping: {
     findUnique: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
     upsert: ReturnType<typeof vi.fn>;
@@ -28,12 +28,24 @@ const mockedPrisma = prisma as unknown as {
   };
 };
 
-const sampleMapping = {
+const sampleJiraMapping = {
   id: "map-1",
   userId: "user-a",
-  jiraProjectKey: "RTG",
+  source: "jira",
+  sourceKey: "RTG",
   kimaiProjectId: 10,
   kimaiActivityId: 20,
+  createdAt: new Date("2026-06-25T10:00:00.000Z"),
+  updatedAt: new Date("2026-06-25T10:00:00.000Z"),
+};
+
+const sampleGitLabMapping = {
+  id: "map-2",
+  userId: "user-a",
+  source: "gitlab",
+  sourceKey: "group/service",
+  kimaiProjectId: 11,
+  kimaiActivityId: 21,
   createdAt: new Date("2026-06-25T10:00:00.000Z"),
   updatedAt: new Date("2026-06-25T10:00:00.000Z"),
 };
@@ -43,28 +55,47 @@ describe("mapping queries", () => {
     vi.clearAllMocks();
   });
 
-  it("gets a mapping scoped to the user and Jira project key", async () => {
-    mockedPrisma.kimaiProjectMapping.findUnique.mockResolvedValue(sampleMapping);
+  it("gets a mapping scoped to the user, source, and source key", async () => {
+    mockedPrisma.kimaiSourceMapping.findUnique.mockResolvedValue(sampleJiraMapping);
 
-    const mapping = await getMapping("user-a", "RTG");
+    const mapping = await getMapping("user-a", "jira", "RTG");
 
-    expect(mapping).toEqual(sampleMapping);
-    expect(mockedPrisma.kimaiProjectMapping.findUnique).toHaveBeenCalledWith({
+    expect(mapping).toEqual(sampleJiraMapping);
+    expect(mockedPrisma.kimaiSourceMapping.findUnique).toHaveBeenCalledWith({
       where: {
-        userId_jiraProjectKey: { userId: "user-a", jiraProjectKey: "RTG" },
+        userId_source_sourceKey: {
+          userId: "user-a",
+          source: "jira",
+          sourceKey: "RTG",
+        },
       },
     });
   });
 
   it("lists mappings scoped to the user", async () => {
-    mockedPrisma.kimaiProjectMapping.findMany.mockResolvedValue([sampleMapping]);
+    mockedPrisma.kimaiSourceMapping.findMany.mockResolvedValue([
+      sampleJiraMapping,
+      sampleGitLabMapping,
+    ]);
 
     const mappings = await listMappings("user-a");
 
-    expect(mappings).toEqual([sampleMapping]);
-    expect(mockedPrisma.kimaiProjectMapping.findMany).toHaveBeenCalledWith({
+    expect(mappings).toEqual([sampleJiraMapping, sampleGitLabMapping]);
+    expect(mockedPrisma.kimaiSourceMapping.findMany).toHaveBeenCalledWith({
       where: { userId: "user-a" },
-      orderBy: { jiraProjectKey: "asc" },
+      orderBy: [{ source: "asc" }, { sourceKey: "asc" }],
+    });
+  });
+
+  it("lists mappings filtered by source", async () => {
+    mockedPrisma.kimaiSourceMapping.findMany.mockResolvedValue([sampleGitLabMapping]);
+
+    const mappings = await listMappings("user-a", "gitlab");
+
+    expect(mappings).toEqual([sampleGitLabMapping]);
+    expect(mockedPrisma.kimaiSourceMapping.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-a", source: "gitlab" },
+      orderBy: [{ source: "asc" }, { sourceKey: "asc" }],
     });
   });
 });
@@ -74,18 +105,23 @@ describe("mapping mutations", () => {
     vi.clearAllMocks();
   });
 
-  it("upserts mappings scoped to the user", async () => {
-    mockedPrisma.kimaiProjectMapping.upsert.mockResolvedValue(sampleMapping);
+  it("upserts mappings scoped to the user and source", async () => {
+    mockedPrisma.kimaiSourceMapping.upsert.mockResolvedValue(sampleJiraMapping);
 
-    await upsertMapping("user-a", "RTG", 10, 20);
+    await upsertMapping("user-a", "jira", "RTG", 10, 20);
 
-    expect(mockedPrisma.kimaiProjectMapping.upsert).toHaveBeenCalledWith({
+    expect(mockedPrisma.kimaiSourceMapping.upsert).toHaveBeenCalledWith({
       where: {
-        userId_jiraProjectKey: { userId: "user-a", jiraProjectKey: "RTG" },
+        userId_source_sourceKey: {
+          userId: "user-a",
+          source: "jira",
+          sourceKey: "RTG",
+        },
       },
       create: {
         userId: "user-a",
-        jiraProjectKey: "RTG",
+        source: "jira",
+        sourceKey: "RTG",
         kimaiProjectId: 10,
         kimaiActivityId: 20,
       },
@@ -96,11 +132,15 @@ describe("mapping mutations", () => {
     });
   });
 
-  it("deletes mappings scoped to the user", async () => {
-    await deleteMapping("user-a", "RTG");
+  it("deletes mappings scoped to the user and source", async () => {
+    await deleteMapping("user-a", "gitlab", "group/service");
 
-    expect(mockedPrisma.kimaiProjectMapping.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "user-a", jiraProjectKey: "RTG" },
+    expect(mockedPrisma.kimaiSourceMapping.deleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: "user-a",
+        source: "gitlab",
+        sourceKey: "group/service",
+      },
     });
   });
 });
@@ -111,7 +151,7 @@ describe("resolveKimaiTarget", () => {
   });
 
   it("returns the mapping when a Jira project mapping exists", async () => {
-    mockedPrisma.kimaiProjectMapping.findUnique.mockResolvedValue(sampleMapping);
+    mockedPrisma.kimaiSourceMapping.findUnique.mockResolvedValue(sampleJiraMapping);
 
     const target = await resolveKimaiTarget("user-a", {
       source: "jira",
@@ -120,16 +160,42 @@ describe("resolveKimaiTarget", () => {
       jiraProjectKey: "RTG",
     });
 
-    expect(target).toEqual(sampleMapping);
-    expect(mockedPrisma.kimaiProjectMapping.findUnique).toHaveBeenCalledWith({
+    expect(target).toEqual(sampleJiraMapping);
+    expect(mockedPrisma.kimaiSourceMapping.findUnique).toHaveBeenCalledWith({
       where: {
-        userId_jiraProjectKey: { userId: "user-a", jiraProjectKey: "RTG" },
+        userId_source_sourceKey: {
+          userId: "user-a",
+          source: "jira",
+          sourceKey: "RTG",
+        },
+      },
+    });
+  });
+
+  it("returns the mapping when a GitLab project mapping exists", async () => {
+    mockedPrisma.kimaiSourceMapping.findUnique.mockResolvedValue(sampleGitLabMapping);
+
+    const target = await resolveKimaiTarget("user-a", {
+      source: "gitlab",
+      externalId: "!42",
+      label: "Fix login",
+      gitlabProjectPath: "group/service",
+    });
+
+    expect(target).toEqual(sampleGitLabMapping);
+    expect(mockedPrisma.kimaiSourceMapping.findUnique).toHaveBeenCalledWith({
+      where: {
+        userId_source_sourceKey: {
+          userId: "user-a",
+          source: "gitlab",
+          sourceKey: "group/service",
+        },
       },
     });
   });
 
   it("returns null when no Jira project mapping exists", async () => {
-    mockedPrisma.kimaiProjectMapping.findUnique.mockResolvedValue(null);
+    mockedPrisma.kimaiSourceMapping.findUnique.mockResolvedValue(null);
 
     const target = await resolveKimaiTarget("user-a", {
       source: "jira",
@@ -149,6 +215,6 @@ describe("resolveKimaiTarget", () => {
     });
 
     expect(target).toBeNull();
-    expect(mockedPrisma.kimaiProjectMapping.findUnique).not.toHaveBeenCalled();
+    expect(mockedPrisma.kimaiSourceMapping.findUnique).not.toHaveBeenCalled();
   });
 });

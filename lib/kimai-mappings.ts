@@ -1,10 +1,13 @@
 import { prisma } from "@/lib/db";
 import type { TimerTaskRef } from "@/lib/kimai/types";
 
-export type KimaiProjectMappingRecord = {
+export type KimaiSource = "jira" | "gitlab";
+
+export type KimaiSourceMappingRecord = {
   id: string;
   userId: string;
-  jiraProjectKey: string;
+  source: string;
+  sourceKey: string;
   kimaiProjectId: number;
   kimaiActivityId: number;
   createdAt: Date;
@@ -12,44 +15,49 @@ export type KimaiProjectMappingRecord = {
 };
 
 export type KimaiMappingSelection = {
-  jiraProjectKey: string;
+  source: KimaiSource;
+  sourceKey: string;
   kimaiProjectId: number;
   kimaiActivityId: number;
 };
 
 export async function getMapping(
   userId: string,
-  jiraProjectKey: string,
-): Promise<KimaiProjectMappingRecord | null> {
-  return prisma.kimaiProjectMapping.findUnique({
+  source: KimaiSource,
+  sourceKey: string,
+): Promise<KimaiSourceMappingRecord | null> {
+  return prisma.kimaiSourceMapping.findUnique({
     where: {
-      userId_jiraProjectKey: { userId, jiraProjectKey },
+      userId_source_sourceKey: { userId, source, sourceKey },
     },
   });
 }
 
 export async function listMappings(
   userId: string,
-): Promise<KimaiProjectMappingRecord[]> {
-  return prisma.kimaiProjectMapping.findMany({
-    where: { userId },
-    orderBy: { jiraProjectKey: "asc" },
+  source?: KimaiSource,
+): Promise<KimaiSourceMappingRecord[]> {
+  return prisma.kimaiSourceMapping.findMany({
+    where: source ? { userId, source } : { userId },
+    orderBy: [{ source: "asc" }, { sourceKey: "asc" }],
   });
 }
 
 export async function upsertMapping(
   userId: string,
-  jiraProjectKey: string,
+  source: KimaiSource,
+  sourceKey: string,
   kimaiProjectId: number,
   kimaiActivityId: number,
-): Promise<KimaiProjectMappingRecord> {
-  return prisma.kimaiProjectMapping.upsert({
+): Promise<KimaiSourceMappingRecord> {
+  return prisma.kimaiSourceMapping.upsert({
     where: {
-      userId_jiraProjectKey: { userId, jiraProjectKey },
+      userId_source_sourceKey: { userId, source, sourceKey },
     },
     create: {
       userId,
-      jiraProjectKey,
+      source,
+      sourceKey,
       kimaiProjectId,
       kimaiActivityId,
     },
@@ -62,24 +70,27 @@ export async function upsertMapping(
 
 export async function deleteMapping(
   userId: string,
-  jiraProjectKey: string,
+  source: KimaiSource,
+  sourceKey: string,
 ): Promise<void> {
-  await prisma.kimaiProjectMapping.deleteMany({
-    where: { userId, jiraProjectKey },
+  await prisma.kimaiSourceMapping.deleteMany({
+    where: { userId, source, sourceKey },
   });
 }
 
 export async function replaceMappings(
   userId: string,
+  source: KimaiSource,
   selections: KimaiMappingSelection[],
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await tx.kimaiProjectMapping.deleteMany({ where: { userId } });
+    await tx.kimaiSourceMapping.deleteMany({ where: { userId, source } });
     if (selections.length > 0) {
-      await tx.kimaiProjectMapping.createMany({
+      await tx.kimaiSourceMapping.createMany({
         data: selections.map((selection) => ({
           userId,
-          jiraProjectKey: selection.jiraProjectKey,
+          source: selection.source,
+          sourceKey: selection.sourceKey,
           kimaiProjectId: selection.kimaiProjectId,
           kimaiActivityId: selection.kimaiActivityId,
         })),
@@ -91,14 +102,24 @@ export async function replaceMappings(
 export async function resolveKimaiTarget(
   userId: string,
   task: TimerTaskRef,
-): Promise<KimaiProjectMappingRecord | null> {
+): Promise<KimaiSourceMappingRecord | null> {
   if (task.source === "manual") {
     return null;
   }
 
-  if (!task.jiraProjectKey) {
-    return null;
+  if (task.source === "jira") {
+    if (!task.jiraProjectKey) {
+      return null;
+    }
+    return getMapping(userId, "jira", task.jiraProjectKey);
   }
 
-  return getMapping(userId, task.jiraProjectKey);
+  if (task.source === "gitlab") {
+    if (!task.gitlabProjectPath) {
+      return null;
+    }
+    return getMapping(userId, "gitlab", task.gitlabProjectPath);
+  }
+
+  return null;
 }

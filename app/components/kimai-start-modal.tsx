@@ -36,7 +36,11 @@ export function KimaiStartModal({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const showRemember = task.source === "jira";
+  const showRemember = task.source === "jira" || task.source === "gitlab";
+  const rememberLabel =
+    task.source === "gitlab"
+      ? "Remember for this GitLab project"
+      : "Remember for this Jira project";
   const label = task.label.trim() || "task";
 
   useEffect(() => {
@@ -218,7 +222,7 @@ export function KimaiStartModal({
                   disabled={isPending}
                   className="mt-0.5 size-4 rounded border-input accent-primary"
                 />
-                <span>Remember for this Jira project</span>
+                <span>{rememberLabel}</span>
               </label>
             ) : null}
           </div>

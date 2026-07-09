@@ -3,6 +3,7 @@ import {
   freshActiveTimerState,
   parseTaskFromDescription,
   resolveTimerRowState,
+  timerTaskRefFromGitLabMr,
   timerTaskRefFromJiraIssue,
   timerTasksMatch,
   toActiveTimerState,
@@ -35,11 +36,32 @@ describe("validateTimerTaskRef", () => {
   it("rejects invalid sources", () => {
     expect(
       validateTimerTaskRef({
-        source: "gitlab" as "manual",
+        source: "calendar" as "manual",
         externalId: "todo-1",
         label: "Task",
       }),
     ).toBe("Invalid task source.");
+  });
+
+  it("accepts valid GitLab task refs", () => {
+    expect(
+      validateTimerTaskRef({
+        source: "gitlab",
+        externalId: "!42",
+        label: "Fix login",
+        gitlabProjectPath: "group/service",
+      }),
+    ).toBeNull();
+  });
+
+  it("requires a GitLab project path for GitLab tasks", () => {
+    expect(
+      validateTimerTaskRef({
+        source: "gitlab",
+        externalId: "!42",
+        label: "Fix login",
+      }),
+    ).toBe("Invalid GitLab project path.");
   });
 
   it("rejects empty external ids and oversized labels", () => {
@@ -146,6 +168,23 @@ describe("resolveTimerRowState", () => {
   });
 });
 
+describe("timerTaskRefFromGitLabMr", () => {
+  it("builds a GitLab task ref from merge request data", () => {
+    expect(
+      timerTaskRefFromGitLabMr({
+        iid: 42,
+        title: "Fix login",
+        projectPath: "group/service",
+      }),
+    ).toEqual({
+      source: "gitlab",
+      externalId: "!42",
+      label: "Fix login",
+      gitlabProjectPath: "group/service",
+    });
+  });
+});
+
 describe("parseTaskFromDescription", () => {
   it("parses Jira descriptions into task refs", () => {
     expect(parseTaskFromDescription("RTG-42: Mock assigned issue")).toEqual({
@@ -153,6 +192,17 @@ describe("parseTaskFromDescription", () => {
       externalId: "RTG-42",
       label: "Mock assigned issue",
       jiraProjectKey: "RTG",
+    });
+  });
+
+  it("parses GitLab descriptions into task refs", () => {
+    expect(
+      parseTaskFromDescription("group/service!42: Fix login flow"),
+    ).toEqual({
+      source: "gitlab",
+      externalId: "!42",
+      label: "Fix login flow",
+      gitlabProjectPath: "group/service",
     });
   });
 

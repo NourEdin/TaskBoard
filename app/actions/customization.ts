@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCredential } from "@/lib/integration-credentials";
 import { replaceWaitingColumns } from "@/lib/jira-waiting-columns";
 import { sanitizeJqlLiteral } from "@/lib/jira";
+import { sanitizeGitLabProjectPath } from "@/lib/gitlab-list-params";
 import { fetchKimaiFilterOptions } from "@/lib/kimai/fetch";
 import { getKimaiBaseUrl } from "@/lib/kimai/config";
 import {
@@ -14,6 +15,7 @@ import {
 import {
   replaceMappings,
   type KimaiMappingSelection,
+  type KimaiSource,
 } from "@/lib/kimai-mappings";
 
 export type CustomizationActionState = {
@@ -85,9 +87,13 @@ export async function saveJiraWaitingColumnsAction(
   return { success: "Waiting columns saved." };
 }
 
-function parseKimaiMappingRows(formData: FormData): KimaiMappingSelection[] {
+function parseKimaiMappingRows(
+  formData: FormData,
+  fieldName: string,
+  source: KimaiSource,
+): KimaiMappingSelection[] {
   const selections: KimaiMappingSelection[] = [];
-  const rawValues = formData.getAll("kimaiMappingRow");
+  const rawValues = formData.getAll(fieldName);
 
   for (const rawValue of rawValues) {
     const value = String(rawValue);
@@ -97,15 +103,19 @@ function parseKimaiMappingRows(formData: FormData): KimaiMappingSelection[] {
       continue;
     }
 
-    const jiraProjectKey = value.slice(0, separatorIndex).trim();
+    const sourceKey = value.slice(0, separatorIndex).trim();
     const kimaiProjectId = Number(
       value.slice(separatorIndex + 1, secondSeparatorIndex).trim(),
     );
     const kimaiActivityId = Number(value.slice(secondSeparatorIndex + 1).trim());
 
+    const sourceKeyValid =
+      source === "jira"
+        ? sourceKey && sanitizeJqlLiteral(sourceKey) !== null
+        : Boolean(sanitizeGitLabProjectPath(sourceKey));
+
     if (
-      !jiraProjectKey ||
-      sanitizeJqlLiteral(jiraProjectKey) === null ||
+      !sourceKeyValid ||
       !Number.isInteger(kimaiProjectId) ||
       kimaiProjectId <= 0 ||
       !Number.isInteger(kimaiActivityId) ||
@@ -114,12 +124,17 @@ function parseKimaiMappingRows(formData: FormData): KimaiMappingSelection[] {
       continue;
     }
 
-    selections.push({ jiraProjectKey, kimaiProjectId, kimaiActivityId });
+    selections.push({
+      source,
+      sourceKey,
+      kimaiProjectId,
+      kimaiActivityId,
+    });
   }
 
   const unique = new Map<string, KimaiMappingSelection>();
   for (const selection of selections) {
-    unique.set(selection.jiraProjectKey, selection);
+    unique.set(selection.sourceKey, selection);
   }
 
   return [...unique.values()];
@@ -137,21 +152,23 @@ function validateKimaiMappingSelections(
 
   for (const selection of selections) {
     if (!projectIds.has(selection.kimaiProjectId)) {
-      return `Invalid Kimai project for ${selection.jiraProjectKey}.`;
+      return `Invalid Kimai project for ${selection.sourceKey}.`;
     }
 
     const activity = activityById.get(selection.kimaiActivityId);
     if (!activity || activity.projectId !== selection.kimaiProjectId) {
-      return `Invalid Kimai activity for ${selection.jiraProjectKey}.`;
+      return `Invalid Kimai activity for ${selection.sourceKey}.`;
     }
   }
 
   return null;
 }
 
-export async function saveKimaiMappingsAction(
-  _prevState: CustomizationActionState,
+async function saveKimaiMappingsForSource(
   formData: FormData,
+  source: KimaiSource,
+  fieldName: string,
+  successMessage: string,
 ): Promise<CustomizationActionState> {
   const user = await getCurrentUser();
   if (!user) {
@@ -168,7 +185,7 @@ export async function saveKimaiMappingsAction(
     return { error: "Connect Kimai on Integrations before saving mappings." };
   }
 
-  const selections = parseKimaiMappingRows(formData);
+  const selections = parseKimaiMappingRows(formData, fieldName, source);
 
   if (selections.length > MAX_KIMAI_MAPPINGS) {
     return {
@@ -220,12 +237,36 @@ export async function saveKimaiMappingsAction(
   }
 
   try {
-    await replaceMappings(user.id, selections);
+    await replaceMappings(user.id, source, selections);
   } catch {
     return { error: "Could not save Kimai mappings. Try again later." };
   }
 
   revalidatePath("/");
   revalidatePath("/settings/customization");
-  return { success: "Kimai mappings saved." };
+  return { success: successMessage };
+}
+
+export async function saveKimaiMappingsAction(
+  _prevState: CustomizationActionState,
+  formData: FormData,
+): Promise<CustomizationActionState> {
+  return saveKimaiMappingsForSource(
+    formData,
+    "jira",
+    "kimaiMappingRow",
+    "Jira Kimai mappings saved.",
+  );
+}
+
+export async function saveGitLabKimaiMappingsAction(
+  _prevState: CustomizationActionState,
+  formData: FormData,
+): Promise<CustomizationActionState> {
+  return saveKimaiMappingsForSource(
+    formData,
+    "gitlab",
+    "gitlabKimaiMappingRow",
+    "GitLab Kimai mappings saved.",
+  );
 }

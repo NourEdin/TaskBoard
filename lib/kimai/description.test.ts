@@ -13,6 +13,17 @@ describe("buildTimesheetDescription", () => {
     ).toBe("RTG-42: Mock assigned issue");
   });
 
+  it("formats GitLab tasks as project path, MR iid, and title", () => {
+    expect(
+      buildTimesheetDescription({
+        source: "gitlab",
+        externalId: "!42",
+        label: "Fix login flow",
+        gitlabProjectPath: "group/service",
+      }),
+    ).toBe("group/service!42: Fix login flow");
+  });
+
   it("uses the todo title for manual tasks", () => {
     expect(
       buildTimesheetDescription({

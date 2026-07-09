@@ -158,17 +158,26 @@ export async function startTimerAction({
 
   if (
     rememberMapping &&
-    task.source === "jira" &&
-    task.jiraProjectKey &&
     !mapping
   ) {
     try {
-      await upsertMapping(
-        session.userId,
-        task.jiraProjectKey,
-        target.projectId,
-        target.activityId,
-      );
+      if (task.source === "jira" && task.jiraProjectKey) {
+        await upsertMapping(
+          session.userId,
+          "jira",
+          task.jiraProjectKey,
+          target.projectId,
+          target.activityId,
+        );
+      } else if (task.source === "gitlab" && task.gitlabProjectPath) {
+        await upsertMapping(
+          session.userId,
+          "gitlab",
+          task.gitlabProjectPath,
+          target.projectId,
+          target.activityId,
+        );
+      }
     } catch {
       return {
         ok: false,
