@@ -53,21 +53,21 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 5. GitLab section on dashboard
 
-- [ ] Add `app/components/gitlab-icon.tsx` (simple SVG; orange accent context in rows).
-- [ ] Add `app/components/gitlab-section.tsx` (server component): load `gitlab` credential; if missing, empty state with integrations link.
-- [ ] Resolve GitLab user via PAT; on API error, section-level destructive message without breaking other sections.
-- [ ] Read list state from URL search params; fetch MRs for active queue/filters/search/sort/page.
-- [ ] Insert GitLab section **below Kimai** in `app/page.tsx`; focus section unchanged.
+- [x] Add `app/components/gitlab-icon.tsx` (simple SVG; orange accent context in rows).
+- [x] Add `app/components/gitlab-section.tsx` (server component): load `gitlab` credential; if missing, empty state with integrations link.
+- [x] Resolve GitLab user via PAT; on API error, section-level destructive message without breaking other sections.
+- [x] Read list state from URL search params; fetch MRs for active queue/filters/search/sort/page.
+- [x] Insert GitLab section **below Kimai** in `app/page.tsx`; focus section unchanged.
 
 ---
 
 ## 6. GitLab list toolbar & rows
 
-- [ ] Add `app/components/gitlab-list-toolbar.tsx`: search, queue filter, project filter, state filter, sort + direction, MR count summary.
-- [ ] Add `app/components/gitlab-mr-list.tsx` + `app/actions/gitlab.ts`: **Load more** appends next 25 via server action; scrollable list with fixed max-height.
-- [ ] Toolbar state via URL search params (GET navigation); filter/sort changes reset to page 1.
-- [ ] Add `app/components/gitlab-mr-row.tsx`: GitLab badge, title, project path, author/review meta, draft/WIP, link to `webUrl`; responsive wrap at 375px.
-- [ ] Hide toolbar in connect/error states; show when listing (including zero results after filter).
+- [x] Add `app/components/gitlab-list-toolbar.tsx`: search, queue filter, project filter, state filter, sort + direction, MR count summary.
+- [x] Add `app/components/gitlab-mr-list.tsx` + `app/actions/gitlab.ts`: **Load more** appends next 25 via server action; scrollable list with fixed max-height.
+- [x] Toolbar state via URL search params (GET navigation); filter/sort changes reset to page 1.
+- [x] Add `app/components/gitlab-mr-row.tsx`: GitLab badge, title, project path, author/review meta, draft/WIP, link to `webUrl`; responsive wrap at 375px.
+- [x] Hide toolbar in connect/error states; show when listing (including zero results after filter).
 
 ---
 

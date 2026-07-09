@@ -13,6 +13,7 @@ type AuthenticatedLayoutProps = {
   inbox?: React.ReactNode;
   jira?: React.ReactNode;
   kimai?: React.ReactNode;
+  gitlab?: React.ReactNode;
   children?: React.ReactNode;
 };
 
@@ -24,6 +25,7 @@ export async function AuthenticatedLayout({
   inbox,
   jira,
   kimai,
+  gitlab,
   children,
 }: AuthenticatedLayoutProps) {
   const { hasKimaiToken, activeTimer, kimaiProjects } =
@@ -41,6 +43,7 @@ export async function AuthenticatedLayout({
         inbox={inbox}
         jira={jira}
         kimai={kimai}
+        gitlab={gitlab}
       >
         {children}
       </DashboardShell>

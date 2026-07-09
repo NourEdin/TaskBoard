@@ -1,6 +1,7 @@
 import { AuthenticatedLayout } from "@/app/components/authenticated-layout";
 import { FocusSection } from "@/app/components/focus-section";
 import { InboxSection } from "@/app/components/inbox-section";
+import { GitLabSection } from "@/app/components/gitlab-section";
 import { JiraSection } from "@/app/components/jira-section";
 import { KimaiSection } from "@/app/components/kimai-section";
 import { TodoList } from "@/app/components/todo-list";
@@ -46,6 +47,9 @@ export default async function Home({
       }
       kimai={
         <KimaiSection userId={user.id} searchParams={params} />
+      }
+      gitlab={
+        <GitLabSection userId={user.id} searchParams={params} />
       }
     />
   );

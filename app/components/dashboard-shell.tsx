@@ -9,6 +9,7 @@ type DashboardShellProps = {
   inbox?: React.ReactNode;
   jira?: React.ReactNode;
   kimai?: React.ReactNode;
+  gitlab?: React.ReactNode;
   children?: React.ReactNode;
 };
 
@@ -18,6 +19,7 @@ export function DashboardShell({
   inbox,
   jira,
   kimai,
+  gitlab,
   children,
 }: DashboardShellProps) {
   return (
@@ -51,6 +53,7 @@ export function DashboardShell({
             {inbox}
             {jira}
             {kimai}
+            {gitlab}
           </>
         )}
       </main>

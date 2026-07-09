@@ -95,8 +95,7 @@ export default async function IntegrationsSettingsPage() {
           GitLab
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Connect your GitLab account to see merge requests that need your
-          review or are awaiting review.
+          Connect GitLab to see merge requests pending my review or created by me.
         </p>
         <div className="mt-6">
           <GitLabIntegrationsForm
