@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { AuthenticatedLayout } from "@/app/components/authenticated-layout";
+import { GitLabIntegrationsForm } from "@/app/components/gitlab-integrations-form";
 import { JiraIntegrationsForm } from "@/app/components/jira-integrations-form";
 import { KimaiIntegrationsForm } from "@/app/components/kimai-integrations-form";
 import { getCurrentUser } from "@/lib/auth";
+import { getGitLabBaseUrl } from "@/lib/gitlab/config";
 import { hasCredential } from "@/lib/integration-credentials";
 import { getJiraSiteUrl } from "@/lib/jira";
 import { getKimaiBaseUrl } from "@/lib/kimai/config";
@@ -14,12 +16,14 @@ export default async function IntegrationsSettingsPage() {
     redirect("/login");
   }
 
-  const [hasJiraToken, hasKimaiToken] = await Promise.all([
+  const [hasJiraToken, hasKimaiToken, hasGitLabToken] = await Promise.all([
     hasCredential(user.id, "jira"),
     hasCredential(user.id, "kimai"),
+    hasCredential(user.id, "gitlab"),
   ]);
   const siteUrl = getJiraSiteUrl();
   const kimaiBaseUrl = getKimaiBaseUrl();
+  const gitlabBaseUrl = getGitLabBaseUrl();
   const label = user.name ?? user.email;
 
   return (
@@ -76,6 +80,28 @@ export default async function IntegrationsSettingsPage() {
           <KimaiIntegrationsForm
             hasToken={hasKimaiToken}
             baseUrl={kimaiBaseUrl}
+          />
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="gitlab-integration-heading"
+        className="rounded-[var(--radius)] border border-border bg-card p-6"
+      >
+        <h2
+          id="gitlab-integration-heading"
+          className="font-display text-lg font-semibold"
+        >
+          GitLab
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Connect your GitLab account to see merge requests that need your
+          review or are awaiting review.
+        </p>
+        <div className="mt-6">
+          <GitLabIntegrationsForm
+            hasToken={hasGitLabToken}
+            baseUrl={gitlabBaseUrl}
           />
         </div>
       </section>

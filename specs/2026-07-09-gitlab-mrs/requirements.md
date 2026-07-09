@@ -23,6 +23,7 @@ This satisfies the roadmap done-when: **per-user GitLab token; MRs pending your 
 - **Env configuration** — `GITLAB_BASE_URL` (e.g. `https://gitlab.rtg.internal` or `https://gitlab.com`, no trailing slash) in `.env.example` with notes; pass through Docker Compose to `app`.
 - **GitLab credential** — Extend `integration_credentials` with `provider = gitlab`; per-user **PAT** field on `/settings/integrations` (masked when set); `PRIVATE-TOKEN` auth on GitLab REST calls; encrypt at rest (reuse existing credential helpers).
 - **PAT scopes** — Document required scope **`read_api`** (sufficient for `/user`, merge request lists, and MR metadata).
+- **Test connection** — When a GitLab token is saved, `/settings/integrations` shows a **Test connection** button that calls GitLab with the stored PAT: `GET /api/v4/user` (identity) plus a lightweight `GET /api/v4/merge_requests?per_page=1` (list access). Success shows the resolved GitLab username; failure shows a generic permission or connectivity error (no token in UI or logs).
 - **GitLab API client** — Server-only module: `getGitLabUser`, list merge requests for reviewer and author queues, map responses to typed in-app `GitLabMergeRequest` shape; fixed base URL from env only.
 - **GitLab user identity** — Resolve current user from PAT via `/api/v4/user` (`id`, `username`); no separate GitLab username field in settings.
 - **MR queues** — Two logical queues merged in one GitLab section list (with queue filter):

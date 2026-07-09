@@ -10,41 +10,44 @@ Execute task groups in order. Each group should leave the repo in a runnable sta
 
 ## 1. Environment & GitLab config
 
-- [ ] Add `GITLAB_BASE_URL` to `.env.example` with comment (no trailing slash; RTG self-managed or `gitlab.com`).
-- [ ] Pass `GITLAB_BASE_URL` into the `app` service in `docker-compose.yml` (mirror `JIRA_SITE_URL` / `KIMAI_BASE_URL`).
-- [ ] Add `lib/gitlab/config.ts`: `getGitLabBaseUrl()` server-only; return `null` when unset.
+- [x] Add `GITLAB_BASE_URL` to `.env.example` with comment (no trailing slash; RTG self-managed or `gitlab.com`).
+- [x] Pass `GITLAB_BASE_URL` into the `app` service in `docker-compose.yml` (mirror `JIRA_SITE_URL` / `KIMAI_BASE_URL`).
+- [x] Add `lib/gitlab/config.ts`: `getGitLabBaseUrl()` server-only; return `null` when unset.
 
 ---
 
 ## 2. Integration credential — GitLab provider
 
-- [ ] Extend `IntegrationProvider` in `lib/integration-credentials.ts` with `"gitlab"`.
-- [ ] Add `saveGitLabTokenAction` and `clearGitLabTokenAction` in `app/actions/integrations.ts` (mirror Jira/Kimai: validate length, encrypt, `revalidatePath`).
-- [ ] Add `GitLabIntegrationsForm` component; required PAT scope note **`read_api`** in UI copy.
-- [ ] Extend `/settings/integrations` with GitLab section (masked token, connected state, ops hint when `GITLAB_BASE_URL` unset).
+- [x] Extend `IntegrationProvider` in `lib/integration-credentials.ts` with `"gitlab"`.
+- [x] Add `saveGitLabTokenAction` and `clearGitLabTokenAction` in `app/actions/integrations.ts` (mirror Jira/Kimai: validate length, encrypt, `revalidatePath`).
+- [x] Add `GitLabIntegrationsForm` component; required PAT scope note **`read_api`** in UI copy.
+- [x] Extend `/settings/integrations` with GitLab section (masked token, connected state, ops hint when `GITLAB_BASE_URL` unset).
+- [x] Add `verifyGitLabToken()` in `lib/gitlab/client.ts` — `GET /api/v4/user` plus lightweight `GET /api/v4/merge_requests?per_page=1` to confirm **`read_api`** list access.
+- [x] Add `testGitLabTokenAction` (saved token only; auth-gated; no token in response/errors).
+- [x] Add **Test connection** button in `GitLabIntegrationsForm` when a token is saved; show success with GitLab username or a permission error.
 
 ---
 
 ## 3. GitLab API client
 
-- [ ] Add `lib/gitlab/client.ts` — server-only fetch wrapper: `PRIVATE-TOKEN` auth, fixed base URL from env, JSON parse, typed errors (no token in error messages).
-- [ ] Implement `getGitLabUser({ apiToken })` → `{ id, username, name }` via `GET /api/v4/user`.
-- [ ] Implement `listGitLabMergeRequests({ apiToken, userId, queue, filters, search, sort, page, perPage })` — call `GET /api/v4/merge_requests` with queue-specific params:
+- [x] Add `lib/gitlab/client.ts` — server-only fetch wrapper: `PRIVATE-TOKEN` auth, fixed base URL from env, JSON parse, typed errors (no token in error messages).
+- [x] Implement `getGitLabUser({ apiToken })` → `{ id, username, name }` via `GET /api/v4/user`.
+- [x] Implement `listGitLabMergeRequests({ apiToken, userId, queue, filters, search, sort, page, perPage })` — call `GET /api/v4/merge_requests` with queue-specific params:
   - Reviewer: `scope=reviews_for_me` (or `scope=all` + `reviewer_id`), `state=opened`, exclude drafts.
   - Author: `author_id`, `state=opened`, exclude drafts; prefer `approved=no` when GitLab supports it.
   - All: fetch reviewer + author sets, merge, dedupe by MR id, then apply search/filter/sort and paginate (25).
-- [ ] Post-filter reviewer queue: exclude MRs current user already approved when `approved_by` / approval data is present; when approval data missing, include all `reviewer_id` matches (documented fallback).
-- [ ] Map GitLab JSON to `GitLabMergeRequest`: `{ id, iid, title, projectPath, authorName, queue, state, isDraft, isWip, updatedAt, webUrl }`.
-- [ ] Add `fetchGitLabFilterOptions({ apiToken, userId })` — distinct project paths from both queues for toolbar dropdown.
-- [ ] Vitest: client URL construction, auth header, queue param mapping (**`scope=reviews_for_me`**, `author_id`, combined merge), MR mapper, search/sort param sanitization.
+- [x] Post-filter reviewer queue: exclude MRs current user already approved when `approved_by` / approval data is present; when approval data missing, include all `reviewer_id` matches (documented fallback).
+- [x] Map GitLab JSON to `GitLabMergeRequest`: `{ id, iid, title, projectPath, authorName, queue, state, isDraft, isWip, updatedAt, webUrl }`.
+- [x] Add `fetchGitLabFilterOptions({ apiToken, userId })` — distinct project paths from both queues for toolbar dropdown.
+- [x] Vitest: client URL construction, auth header, queue param mapping (**`scope=reviews_for_me`**, `author_id`, combined merge), MR mapper, search/sort param sanitization.
 
 ---
 
 ## 4. GitLab list params & query builder
 
-- [ ] Add `lib/gitlab-list-params.ts` — parse/build URL params (`gitlabSearch`, `gitlabProject`, `gitlabQueue`, `gitlabState`, `gitlabSort`, `gitlabOrder`, page); constants for page size 25.
-- [ ] Add `lib/gitlab-list-query.ts` — map `GitLabListParams` → GitLab API query args; queue enum (`all` | `reviewer` | `author`).
-- [ ] Vitest: param parsing, query builder, sort/filter combinations.
+- [x] Add `lib/gitlab-list-params.ts` — parse/build URL params (`gitlabSearch`, `gitlabProject`, `gitlabQueue`, `gitlabState`, `gitlabSort`, `gitlabOrder`, page); constants for page size 25.
+- [x] Add `lib/gitlab-list-query.ts` — map `GitLabListParams` → GitLab API query args; queue enum (`all` | `reviewer` | `author`).
+- [x] Vitest: param parsing, query builder, sort/filter combinations.
 
 ---
 

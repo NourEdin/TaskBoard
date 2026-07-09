@@ -42,6 +42,7 @@ docker compose exec app npm run db:migrate
 | 4 | Settings route protected | Logged out: open `/settings/integrations` | Redirects to **`/login`** |
 | 5 | GitLab token form | Log in → `/settings/integrations` | GitLab PAT field present; documents **`read_api`** scope; save shows success |
 | 6 | Save GitLab PAT | Submit PAT on integrations page | Token **not** shown in plaintext on reload; DB row encrypted (not equal to plaintext) |
+| 6b | Test GitLab connection | Saved PAT → **Test connection** on `/settings/integrations` | Success shows GitLab username; invalid/missing **`read_api`** shows permission error; token never echoed |
 | 7 | No token empty state | New user, no GitLab token: open `/` | GitLab section shows connect/settings prompt; Jira/Kimai/manual sections still work |
 | 8 | GitLab MR list (mock or real) | User with token + fixture or real MRs | GitLab section lists MRs with title, project path, author/review meta, state/WIP |
 | 9 | Both queues | Fixture or real data with reviewer + author MRs | Queue filter shows reviewer MRs (including MRs user did not author) and authored awaiting-review MRs correctly |

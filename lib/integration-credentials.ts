@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/encryption";
 
-export type IntegrationProvider = "jira" | "kimai";
+export type IntegrationProvider = "jira" | "kimai" | "gitlab";
 
 export async function hasCredential(
   userId: string,
