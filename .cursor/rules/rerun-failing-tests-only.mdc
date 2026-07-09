@@ -1,0 +1,37 @@
+---
+description: When debugging a failing test, rerun only that test unless order contamination is suspected
+alwaysApply: true
+---
+
+# Rerun Failing Tests Only
+
+When the user asks about a failing test (or shares failure output), **do not** run the full suite by default.
+
+## Default
+
+1. Identify the failing file / test name from the message or error output.
+2. Rerun **only that test** (file or named test), using the project’s Docker npm pattern.
+3. Prefer the narrowest selector that still isolates the failure.
+
+Examples (Vitest / Playwright via Docker):
+
+```bash
+docker compose exec app npx vitest run path/to/file.test.ts
+docker compose exec app npx vitest run path/to/file.test.ts -t "test name"
+docker compose exec app npx playwright test path/to/spec.ts
+```
+
+## When a wider run is OK
+
+Widen the scope only if you have a concrete reason to suspect **order dependence / contamination** from earlier tests, for example:
+
+- Failure mentions shared DB state, global mocks, leaked timers, or unclean module state
+- The test passes in isolation but failed in a suite/CI run that listed earlier failures
+- Flaky only when run after a specific file or describe block
+
+In those cases, say why you are widening, then run the smallest larger set that tests the theory (same file → related files → suite), not the whole suite first.
+
+## Do not
+
+- Blindly run `npm run test` / `npm run test:e2e` / full Vitest or Playwright when a single failure was named
+- Expand to the full suite “just to be sure” without stating a contamination hypothesis
