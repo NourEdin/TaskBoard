@@ -68,7 +68,7 @@ export default async function CustomizationSettingsPage() {
 
   const siteUrl = getJiraSiteUrl();
   const kimaiBaseUrl = getKimaiBaseUrl();
-  const label = user.displayName ?? user.email;
+  const label = user.name ?? user.email;
 
   const savedProjectKeys = [
     ...new Set(savedColumns.map((column) => column.projectKey)),

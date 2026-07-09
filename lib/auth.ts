@@ -1,5 +1,5 @@
+import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/session";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,17 +20,18 @@ export function defaultDisplayName(email: string, displayName?: string): string 
 }
 
 export async function getCurrentUser() {
-  const session = await getSession();
-  if (!session.userId) {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
     return null;
   }
 
   const user = await prisma.user.findUnique({
-    where: { id: session.userId },
+    where: { id: userId },
     select: {
       id: true,
       email: true,
-      displayName: true,
+      name: true,
     },
   });
 

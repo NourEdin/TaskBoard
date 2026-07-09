@@ -20,7 +20,7 @@ export default async function IntegrationsSettingsPage() {
   ]);
   const siteUrl = getJiraSiteUrl();
   const kimaiBaseUrl = getKimaiBaseUrl();
-  const label = user.displayName ?? user.email;
+  const label = user.name ?? user.email;
 
   return (
     <AuthenticatedLayout userId={user.id} userLabel={label}>

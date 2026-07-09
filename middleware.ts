@@ -1,21 +1,16 @@
-import type { NextRequest } from "next/server";
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
-import { getIronSession } from "iron-session";
-import { cookies } from "next/headers";
-import { getSessionOptions, type SessionData } from "@/lib/session";
+import authConfig from "./auth.config";
 
-export async function middleware(request: NextRequest) {
-  const session = await getIronSession<SessionData>(
-    await cookies(),
-    getSessionOptions(),
-  );
+const { auth } = NextAuth(authConfig);
 
-  if (!session.userId) {
-    return NextResponse.redirect(new URL("/login", request.url));
+export default auth((request) => {
+  if (!request.auth) {
+    const url = new URL("/login", request.url);
+    return NextResponse.redirect(url);
   }
-
   return NextResponse.next();
-}
+});
 
 export const config = {
   matcher: ["/", "/settings/:path*"],

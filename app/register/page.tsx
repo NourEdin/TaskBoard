@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
+import { auth } from "@/auth";
 import { RegisterForm } from "./register-form";
 
 export default async function RegisterPage() {
-  const session = await getSession();
-  if (session.userId) {
+  const session = await auth();
+  if (session?.user?.id) {
     redirect("/");
   }
 

@@ -24,7 +24,7 @@ export default async function Home({
     listTodos(user.id),
     loadKimaiTimerBootstrap(user.id),
   ]);
-  const label = user.displayName ?? user.email;
+  const label = user.name ?? user.email;
 
   return (
     <AuthenticatedLayout

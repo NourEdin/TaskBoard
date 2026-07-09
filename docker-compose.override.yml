@@ -14,7 +14,12 @@ services:
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-taskboard}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-taskboard}
       DIRECT_DATABASE_URL: postgresql://${POSTGRES_USER:-taskboard}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-taskboard}
-      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-replace-with-openssl-rand-base64-32}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-auth-secret-replace-with-openssl-rand-base64-32}
+      AUTH_URL: ${AUTH_URL:-http://localhost:3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Enable the test-only Google credentials shim for Playwright E2E.
+      AUTH_E2E_GOOGLE_MOCK: ${AUTH_E2E_GOOGLE_MOCK:-1}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
       KIMAI_BASE_URL: ${KIMAI_BASE_URL:-https://kimai.rtg.internal}
       # File watching through bind mounts on macOS/Windows; harmless on Linux

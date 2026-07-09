@@ -1,18 +1,21 @@
 "use server";
 
+import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
+import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/db";
 import {
   defaultDisplayName,
   isValidEmail,
   isValidPassword,
 } from "@/lib/auth";
-import { hashPassword, verifyPassword } from "@/lib/password";
-import { destroySession, setSessionUser } from "@/lib/session";
+import { hashPassword } from "@/lib/password";
 
 export type AuthActionState = {
   error?: string;
 };
+
+const GENERIC_LOGIN_ERROR = "Invalid email or password.";
 
 export async function registerAction(
   _prevState: AuthActionState,
@@ -22,7 +25,7 @@ export async function registerAction(
     .trim()
     .toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const displayNameInput = String(formData.get("displayName") ?? "").trim();
+  const displayNameInput = String(formData.get("name") ?? "").trim();
 
   if (!email || !password) {
     return { error: "Email and password are required." };
@@ -42,17 +45,29 @@ export async function registerAction(
   }
 
   const passwordHash = await hashPassword(password);
-  const displayName = defaultDisplayName(email, displayNameInput);
+  const name = defaultDisplayName(email, displayNameInput);
 
-  const user = await prisma.user.create({
+  await prisma.user.create({
     data: {
       email,
       passwordHash,
-      displayName,
+      name,
     },
   });
 
-  await setSessionUser(user);
+  try {
+    await signIn("credentials", {
+      email,
+      password,
+      redirect: false,
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { error: "Account created — please sign in." };
+    }
+    throw error;
+  }
+
   redirect("/");
 }
 
@@ -69,21 +84,27 @@ export async function loginAction(
     return { error: "Email and password are required." };
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    return { error: "Invalid email or password." };
+  try {
+    await signIn("credentials", {
+      email,
+      password,
+      redirect: false,
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { error: GENERIC_LOGIN_ERROR };
+    }
+    throw error;
   }
 
-  const valid = await verifyPassword(password, user.passwordHash);
-  if (!valid) {
-    return { error: "Invalid email or password." };
-  }
-
-  await setSessionUser(user);
   redirect("/");
 }
 
+export async function googleSignInAction(): Promise<void> {
+  await signIn("google", { redirectTo: "/" });
+}
+
 export async function logoutAction() {
-  await destroySession();
+  await signOut({ redirect: false });
   redirect("/login");
 }

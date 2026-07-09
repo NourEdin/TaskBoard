@@ -2,7 +2,7 @@
 
 Unified inbox and focus view for RTG engineers — Jira, GitLab, Calendar, Kimai, and manual todos. See [specs/mission.md](specs/mission.md) for scope, [specs/roadmap.md](specs/roadmap.md) for build phases, and [specs/style-guide.md](specs/style-guide.md) for RTG branding.
 
-## Local development (Phase 4 — Jira read)
+## Local development
 
 **Prerequisites:** Docker and Docker Compose.
 
@@ -11,10 +11,25 @@ Copy env placeholders and set secrets locally:
 ```bash
 cp .env.example .env
 # Edit .env:
-#   SESSION_SECRET — 32+ characters (openssl rand -base64 32)
+#   AUTH_SECRET — 32+ characters (openssl rand -base64 32)
+#   AUTH_URL — public base URL of the app (default http://localhost:3000)
+#   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET — leave blank to hide the "Sign in with Google" button; see Google OAuth setup below to enable it
+#   AUTH_E2E_GOOGLE_MOCK — leave unset in production; local override defaults to 1 for Playwright Google mock
 #   ENCRYPTION_KEY — 32+ characters (openssl rand -base64 32)
 #   JIRA_SITE_URL — your Jira Cloud site, e.g. https://your-org.atlassian.net (no trailing slash)
 ```
+
+### Google OAuth setup (optional but recommended)
+
+1. Open the [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services** → **Credentials**.
+2. Create an **OAuth 2.0 Client ID** of type **Web application**.
+3. Add these **Authorized redirect URIs**:
+   - `http://localhost:3000/api/auth/callback/google` (local dev — adjust the port to match `AUTH_URL`)
+   - `<your-production-url>/api/auth/callback/google` (production deployments)
+4. Copy the client id and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+5. On `/login`, both **email/password** and **Sign in with Google** are shown. If a Google account's verified email matches an existing account created via password registration, sign-in **auto-links** to that account (todos, integrations, and Kimai mappings remain attached).
+
+Password registration and login stay available at `/register` and `/login` regardless of whether Google is configured.
 
 E2E tests use a server-side fixture and do not require a special `JIRA_SITE_URL`; set your real org URL for manual Jira validation.
 
@@ -47,14 +62,16 @@ docker compose -f docker-compose.yml up --build
 ### Auth, todos, and Jira
 
 1. Open **http://localhost:3000** (or `http://localhost:<APP_PORT>` if you changed `APP_PORT` in `.env`) — unauthenticated visitors are redirected to `/login`.
-2. **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part.
+2. Sign in with either method:
+   - **Email/password** — **Register** at `/register` with email and password (≥8 characters); optional display name defaults to the email local-part. Then sign in on `/login`.
+   - **Google** — click **Sign in with Google** on `/login` (requires `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`). Google must report a verified email; existing password accounts auto-link when that verified email matches.
 3. After register or login, you land on `/` — a dashboard with top nav (RTG logo + wordmark), a **Top Priority** placeholder section, a **My Checklist** section with your personal todo list, and a **Jira** section below.
 4. **Add todos** in the My Checklist section; toggle complete, edit the title inline, or delete rows.
 5. Open the **profile dropdown** (signed-in label in the top nav) → **Integrations** to save your Jira API token. The Jira site URL comes from `JIRA_SITE_URL` (ops-configured); auth uses your Task Board login email plus the token.
 6. Reload `/` — assigned open Jira issues appear in the Jira section (fetched on page load).
 7. **Sign out** from the profile dropdown clears the session and returns to `/login`.
 
-Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts, manual todos, and encrypted integration credentials persist via Prisma (`users`, `manual_todos`, `integration_credentials` tables).
+Postgres runs in the `db` service (port `5432` on the host for optional debugging). User accounts, OAuth accounts, manual todos, and encrypted integration credentials persist via Prisma (`users`, `accounts`, `sessions`, `manual_todos`, `integration_credentials` tables).
 
 ### Automated tests
 
@@ -73,7 +90,7 @@ Playwright browser binaries are stored in the `app-playwright-browsers` named vo
 docker compose exec app npx playwright install chromium
 ```
 
-Phase 4 spec: [specs/2026-06-23-jira-read/](specs/2026-06-23-jira-read/) · Phase 3 shell: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
+Phase 8 spec: [specs/2026-07-06-google-auth/](specs/2026-07-06-google-auth/) · Phase 6 Kimai: [specs/2026-06-25-kimai-timer/](specs/2026-06-25-kimai-timer/) · Phase 5 focus: [specs/2026-06-24-priority-rules-jira/](specs/2026-06-24-priority-rules-jira/) · Phase 4 Jira: [specs/2026-06-23-jira-read/](specs/2026-06-23-jira-read/) · Phase 3 shell: [specs/2026-06-23-dashboard-shell/](specs/2026-06-23-dashboard-shell/) · Phase 2 todos: [specs/2026-06-23-manual-todos/](specs/2026-06-23-manual-todos/) · Phase 1 auth: [specs/2026-06-22-auth/](specs/2026-06-22-auth/) · Phase 0 scaffold: [specs/2026-06-22-scaffold/](specs/2026-06-22-scaffold/)
 
 ## Deployment (Netlify + Supabase)
 
@@ -97,7 +114,11 @@ Never run `prisma migrate dev` against Supabase.
 |----------|--------|
 | `DATABASE_URL` | Supabase **pooler** (transaction mode, port `6543`) |
 | `DIRECT_DATABASE_URL` | Supabase **direct** (port `5432`) |
-| `SESSION_SECRET` | `openssl rand -base64 32` |
+| `AUTH_SECRET` | `openssl rand -base64 32` |
+| `AUTH_URL` | Public site URL (e.g. `https://<site>.netlify.app`) |
+| `GOOGLE_CLIENT_ID` | Google OAuth client id (optional; leave blank to disable Google sign-in) |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret (optional) |
+| `AUTH_E2E_GOOGLE_MOCK` | **Do not set** on Netlify/production (dev/E2E only) |
 | `ENCRYPTION_KEY` | `openssl rand -base64 32` |
 | `JIRA_SITE_URL` | Your Jira Cloud site (no trailing slash) |
 | `KIMAI_BASE_URL` | Public Kimai URL (optional; internal hosts won't work from Netlify) |

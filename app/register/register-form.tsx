@@ -46,13 +46,13 @@ export function RegisterForm() {
         <p className="text-xs text-muted-foreground">At least 8 characters</p>
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor="displayName" className="text-sm font-medium">
+        <label htmlFor="name" className="text-sm font-medium">
           Display name{" "}
           <span className="font-normal text-muted-foreground">(optional)</span>
         </label>
         <input
-          id="displayName"
-          name="displayName"
+          id="name"
+          name="name"
           type="text"
           autoComplete="name"
           className={inputClassName}
