@@ -261,27 +261,40 @@ export function mergeRequestMatchesSearch(
     return true;
   }
 
-  const projectIid = `${mr.projectPath}!${mr.iid}`.toLowerCase();
+  const projectPath = mr.projectPath.toLowerCase();
+  const projectIid = projectPath ? `${projectPath}!${mr.iid}` : `!${mr.iid}`;
+
   if (projectIid === normalized || projectIid.startsWith(normalized)) {
     return true;
   }
 
-  if (normalized.startsWith("!")) {
-    const iid = Number.parseInt(normalized.slice(1), 10);
+  const bang = normalized.lastIndexOf("!");
+  if (bang >= 0) {
+    const fragmentIndex = projectIid.indexOf(normalized);
+    if (
+      fragmentIndex !== -1 &&
+      fragmentIndex + normalized.length === projectIid.length
+    ) {
+      return true;
+    }
+
+    if (normalized.startsWith("!")) {
+      const iid = Number.parseInt(normalized.slice(1), 10);
+      if (Number.isFinite(iid) && iid === mr.iid) {
+        return true;
+      }
+    }
+  }
+
+  if (/^\d+$/.test(normalized)) {
+    const iid = Number.parseInt(normalized, 10);
     if (Number.isFinite(iid) && iid === mr.iid) {
       return true;
     }
   }
 
-  const bang = normalized.lastIndexOf("!");
-  if (bang > 0) {
-    const path = normalized.slice(0, bang);
-    const iid = Number.parseInt(normalized.slice(bang + 1), 10);
-    if (
-      Number.isFinite(iid) &&
-      iid === mr.iid &&
-      mr.projectPath.toLowerCase() === path
-    ) {
+  if (bang < 0 && !/^\d+$/.test(normalized) && projectPath) {
+    if (projectPath.includes(normalized)) {
       return true;
     }
   }

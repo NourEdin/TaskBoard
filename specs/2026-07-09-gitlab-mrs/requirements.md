@@ -31,7 +31,7 @@ This satisfies the roadmap done-when: **per-user GitLab token; MRs pending your 
   - **Author** — Opened, **non-draft** MRs **authored by the user** (`author_id` + `state=opened`). Prefer `approved=no` when the GitLab instance supports it; otherwise include all opened non-draft authored MRs (approved-but-not-merged may appear).
 - **MR query edges** — **Opened only**; **exclude drafts**; no merged/closed rows. When queue filter is **all**, fetch both queues, merge, dedupe by MR id, then apply search/filter/sort and paginate (25 per page).
 - **GitLab list params** — URL search params with `gitlab` prefix (e.g. `gitlabSearch`, `gitlabProject`, `gitlabQueue`, `gitlabState`, `gitlabSort`, `gitlabOrder`); filter/sort changes reset to page 1.
-- **GitLab list toolbar** — Search (MR title or reference `!iid` / `project!iid`); filter dropdowns for **queue** (all / needs review / awaiting review), **project path**, and **state** (opened / WIP where applicable); sort by **updated**, **created**, **project**, or **title** with asc/desc; MR count summary (`{total} MRs · {visible} visible` when total available).
+- **GitLab list toolbar** — Search (MR title, MR reference `!iid` / `project!iid` / suffix fragments, bare iid, or any substring of the project path); filter dropdowns for **queue** (all / needs review / awaiting review), **project path**, and **state** (opened / WIP where applicable); sort by **updated**, **created**, **project**, or **title** with asc/desc; MR count summary (`{total} MRs · {visible} visible` when total available).
 - **Load more** — Initial fetch **25** MRs server-side; **Load more** appends next page via server action; no page-number labels.
 - **List scroll** — GitLab MR list card uses fixed max-height with vertical scroll (same shell as Jira/Kimai).
 - **Filter option sources** — Project path dropdown values derived server-side from the user's fetched MR sets (distinct paths), not from the current page slice alone.
@@ -101,7 +101,7 @@ This satisfies the roadmap done-when: **per-user GitLab token; MRs pending your 
 
 - GitLab list query builder: reviewer vs author queue params; **`scope=reviews_for_me`** / `scope=all`; opened-only; exclude drafts; pagination (`page`, `per_page=25`).
 - GitLab list query builder: combined queue merge + dedupe when filter is `all`.
-- GitLab list query builder: search (title, `!iid`, `project!iid`), project path filter, queue filter, sort field/direction; param sanitization (no user-controlled base URL).
+- GitLab list query builder: search (title, `!iid`, `project!iid`, suffix reference fragments, bare iid, project-path substrings), project path filter, queue filter, sort field/direction; param sanitization (no user-controlled base URL).
 - MR mapper: GitLab merge request JSON → `GitLabMergeRequest` (iid, title, project path, author, state, draft/WIP, web URL).
 - `buildTimesheetDescription` for `source: "gitlab"`.
 - `resolveKimaiTarget` for GitLab project path hit/miss.

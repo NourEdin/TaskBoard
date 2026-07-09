@@ -48,7 +48,7 @@ docker compose exec app npm run db:migrate
 | 9 | Both queues | Fixture or real data with reviewer + author MRs | Queue filter shows reviewer MRs (including MRs user did not author) and authored awaiting-review MRs correctly |
 | 10 | Link to GitLab | Click MR title/link | Opens MR in GitLab (`{GITLAB_BASE_URL}/…/merge_requests/{iid}`) in new tab |
 | 11 | List toolbar | View GitLab section with MRs | Search; queue/project/state filters; sort; MR counts; load-more when >25 |
-| 12 | Search | Query by title or `!iid` | List narrows; clearing restores full list |
+| 12 | Search | Query by title, MR reference (`!iid`, `project!iid`, suffix fragments, bare iid), or project-path substring (e.g. `backend` matches `group/techie-backend`) | List narrows; clearing restores full list |
 | 13 | Load more | Fixture with >25 MRs | **Load more** appends next batch; button hides on last page |
 | 14 | Drafts excluded | Fixture includes draft MR | Draft rows **not** shown in default lists |
 | 15 | Kimai on GitLab row | Kimai token set; play on GitLab MR row | Timer starts (mock or real Kimai); row shows stop/active state |

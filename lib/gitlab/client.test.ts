@@ -119,6 +119,48 @@ describe("GitLab search matching", () => {
     expect(mergeRequestMatchesSearch(sample, "rtg/app!7")).toBe(true);
     expect(mergeRequestMatchesSearch(sample, "rtg/other!7")).toBe(false);
   });
+
+  it("matches bare iid and suffix references for nested project paths", () => {
+    const nested = mapGitLabMergeRequest(
+      mrFixture({
+        references: { full: "robustastudio/magento/features/recipe!1" },
+        iid: 1,
+      }),
+      "reviewer",
+      "https://gitlab.example.com",
+    )!;
+
+    expect(mergeRequestMatchesSearch(nested, "1")).toBe(true);
+    expect(mergeRequestMatchesSearch(nested, "!1")).toBe(true);
+    expect(mergeRequestMatchesSearch(nested, "recipe!1")).toBe(true);
+    expect(
+      mergeRequestMatchesSearch(nested, "features/recipe!1"),
+    ).toBe(true);
+    expect(
+      mergeRequestMatchesSearch(nested, "robustastudio/magento/features/recipe!1"),
+    ).toBe(true);
+    expect(mergeRequestMatchesSearch(nested, "other/recipe!1")).toBe(false);
+    expect(mergeRequestMatchesSearch(nested, "!11")).toBe(false);
+  });
+
+  it("matches substrings anywhere in the project path", () => {
+    const backend = mapGitLabMergeRequest(
+      mrFixture({
+        references: { full: "robustastudio/techie/techie-backend!137" },
+        iid: 137,
+        title: "Update API handlers",
+      }),
+      "reviewer",
+      "https://gitlab.example.com",
+    )!;
+
+    expect(mergeRequestMatchesSearch(backend, "backend")).toBe(true);
+    expect(mergeRequestMatchesSearch(backend, "techie")).toBe(true);
+    expect(mergeRequestMatchesSearch(backend, "robustastudio/techie")).toBe(
+      true,
+    );
+    expect(mergeRequestMatchesSearch(backend, "frontend")).toBe(false);
+  });
 });
 
 describe("GitLab query builder", () => {
