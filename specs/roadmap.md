@@ -26,6 +26,7 @@ Mission and boundaries: [mission.md](mission.md) · Stack details: [tech-stack.m
 | - [x]  | **8 — Google Auth**             | Google SSO sign-in                | Google OAuth sign-in alongside existing email/password login; auto-link to existing accounts by email; register/login/logout still work                                      |
 | - [x]  | **9 — GitLab MRs**              | Second source                     | Per-user GitLab token; MRs pending your review + owned MRs awaiting review                                                                                                  |
 | - [ ]  | **10 — Priority rules (GitLab)** | Full README rules for code review | Stale-review highlighting for GitLab + Jira                                                                                                                                 |
+| - [ ]  | **10.1 — Integration token expiry** | Expired/revoked token UX       | Jira, GitLab, and Kimai: runtime auth failure shows auth error + link to Integrations (never empty “no tickets”); Jira calls **`GET /rest/api/3/myself`** only when search returns zero issues (search alone may return 200 + empty); test connection on `/settings/integrations` for all three; no validate-on-save |
 | - [ ]  | **11 — Google Calendar**        | Calendar in inbox                 | OAuth; upcoming events on dashboard                                                                                                                                         |
 | - [ ]  | **12 — User settings**          | Configurable thresholds           | Per-user stale thresholds; manage integration tokens in UI                                                                                                                  |
 | - [ ]  | **13 — Calendar → Kimai**       | Time-tracking for events          | Create Kimai entries from calendar events (manual or optional auto)                                                                                                         |
@@ -52,7 +53,8 @@ flowchart TD
   P6 --> P8
   P8 --> P9[Phase9_GitLab]
   P9 --> P10[Phase10_GitLabPriority]
-  P10 --> P11[Phase11_Calendar]
+  P10 --> P10_1[Phase10_1_TokenExpiry]
+  P10_1 --> P11[Phase11_Calendar]
   P11 --> P12[Phase12_Settings]
   P12 --> P13[Phase13_CalendarKimai]
   P8 --> P14[Phase14_LLMTodos]
@@ -68,6 +70,6 @@ Phase 15 may begin after Phase 6; phases 9–14 are not prerequisites for Phase 
 [README.md](../README.md) describes the full vision. Intentional sequencing:
 
 - **MVP (0–6):** Manual todos + Jira + Kimai + Jira focus rules; basic username/password auth (phase 1).
-- **Post-MVP:** Google Auth (8), then GitLab (9–10), Calendar (11), then full priority rules across sources.
+- **Post-MVP:** Google Auth (8), then GitLab (9–10), integration token expiry UX (10.1), Calendar (11), then full priority rules across sources.
 - **Skipped:** MVP polish (7) — incremental polish instead of a dedicated phase.
 - **Deferred:** Internal LLM todos (14); code quality CI/tooling (15 — may start after MVP); Freshdesk omitted per [mission.md](mission.md).
