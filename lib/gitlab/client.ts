@@ -448,7 +448,7 @@ async function gitlabRequest<T>({
   }
 }
 
-async function fetchQueueMergeRequests({
+export async function fetchGitLabQueueMergeRequests({
   apiToken,
   userId,
   queue,
@@ -671,7 +671,7 @@ export async function listGitLabMergeRequests({
   const collected: MappedMergeRequest[] = [];
 
   for (const q of queues) {
-    const result = await fetchQueueMergeRequests({
+    const result = await fetchGitLabQueueMergeRequests({
       apiToken,
       userId,
       queue: q,
@@ -700,7 +700,7 @@ export async function fetchGitLabFilterOptions({
   userId: number;
   fetchFn?: typeof fetch;
 }): Promise<GitLabFilterOptionsResult> {
-  const reviewer = await fetchQueueMergeRequests({
+  const reviewer = await fetchGitLabQueueMergeRequests({
     apiToken,
     userId,
     queue: "reviewer",
@@ -709,7 +709,7 @@ export async function fetchGitLabFilterOptions({
   if (!reviewer.ok) {
     return reviewer;
   }
-  const author = await fetchQueueMergeRequests({
+  const author = await fetchGitLabQueueMergeRequests({
     apiToken,
     userId,
     queue: "author",

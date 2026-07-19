@@ -37,7 +37,9 @@ test.describe("focus priority", () => {
     await registerUser(page, email);
 
     await expect(
-      focusSection(page).getByText("Connect Jira to see your top priority work."),
+      focusSection(page).getByText(
+        "Connect Jira and GitLab to see your top priority work.",
+      ),
     ).toBeVisible();
     await expect(
       focusSection(page).getByRole("link", { name: "Add your API token" }),

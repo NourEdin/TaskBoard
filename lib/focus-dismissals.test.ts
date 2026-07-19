@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import {
+  filterDismissedFocusItems,
   filterDismissedItems,
   getActiveDismissals,
   hideItem,
@@ -8,6 +9,8 @@ import {
   restoreItem,
   snoozeItem,
 } from "@/lib/focus-dismissals";
+import { toFocusGitLabItem, toFocusJiraItem } from "@/lib/focus";
+import type { FocusJiraIssue } from "@/lib/jira";
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -140,6 +143,60 @@ describe("filterDismissedItems", () => {
     );
 
     expect(filtered.map((item) => item.key)).toEqual(["RTG-3"]);
+  });
+});
+
+describe("filterDismissedFocusItems", () => {
+  const jiraIssue: FocusJiraIssue = {
+    key: "RTG-1",
+    summary: "One",
+    project: "RTG",
+    status: "In Progress",
+    priority: "High",
+    url: "https://jira.example/browse/RTG-1",
+    updated: "2026-07-10T10:00:00.000Z",
+    rule: "in_progress",
+  };
+
+  it("removes dismissed Jira and GitLab items by source + external id", () => {
+    const now = new Date("2026-06-25T12:00:00.000Z");
+    const items = [
+      toFocusJiraItem(jiraIssue),
+      toFocusGitLabItem({
+        id: 1,
+        iid: 42,
+        title: "Review me",
+        projectPath: "rtg/app",
+        webUrl: "https://gitlab.example/rtg/app/-/merge_requests/42",
+        authorName: "Dev",
+        isDraft: false,
+        isWip: false,
+        updatedAt: "2026-07-10T10:00:00.000Z",
+        externalId: "rtg/app!42",
+        rule: "reviewer",
+      }),
+    ];
+
+    const filtered = filterDismissedFocusItems(
+      items,
+      [
+        {
+          source: "jira",
+          externalId: "RTG-1",
+          kind: "hide",
+          snoozeUntil: null,
+        },
+        {
+          source: "gitlab",
+          externalId: "rtg/app!42",
+          kind: "snooze",
+          snoozeUntil: new Date("2026-06-26T00:00:00.000Z"),
+        },
+      ],
+      now,
+    );
+
+    expect(filtered).toHaveLength(0);
   });
 });
 

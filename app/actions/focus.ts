@@ -3,11 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
+import { isValidFocusExternalId } from "@/lib/focus";
 import {
   hideItem,
   restoreItem,
   snoozeItem,
 } from "@/lib/focus-dismissals";
+import {
+  E2E_GITLAB_MOCK_HEADER,
+  isE2eGitLabMockRequest,
+} from "@/lib/gitlab/e2e-mock";
 import {
   E2E_JIRA_MOCK_HEADER,
   E2E_SNOOZE_PAST_HEADER,
@@ -18,17 +23,7 @@ import {
   isSnoozePreset,
 } from "@/lib/snooze-presets";
 
-const ALLOWED_SOURCES = new Set(["jira"]);
-const MAX_EXTERNAL_ID_LENGTH = 64;
-const JIRA_ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9]+-\d+$/;
-
-function isValidExternalId(externalId: string): boolean {
-  return (
-    externalId.length > 0 &&
-    externalId.length <= MAX_EXTERNAL_ID_LENGTH &&
-    JIRA_ISSUE_KEY_PATTERN.test(externalId)
-  );
-}
+const ALLOWED_SOURCES = new Set(["jira", "gitlab"]);
 
 function parseTimezoneOffset(raw: string): number | null {
   const parsed = Number(raw);
@@ -49,7 +44,7 @@ export async function hideFocusItemAction(formData: FormData) {
 
   const source = String(formData.get("source") ?? "").trim();
   const externalId = String(formData.get("externalId") ?? "").trim();
-  if (!ALLOWED_SOURCES.has(source) || !isValidExternalId(externalId)) {
+  if (!ALLOWED_SOURCES.has(source) || !isValidFocusExternalId(source, externalId)) {
     return;
   }
 
@@ -72,7 +67,7 @@ export async function snoozeFocusItemAction(formData: FormData) {
 
   if (
     !ALLOWED_SOURCES.has(source) ||
-    !isValidExternalId(externalId) ||
+    !isValidFocusExternalId(source, externalId) ||
     !isSnoozePreset(preset) ||
     timezoneOffset === null
   ) {
@@ -81,8 +76,9 @@ export async function snoozeFocusItemAction(formData: FormData) {
 
   const requestHeaders = await headers();
   const usePastSnooze =
-    isE2eJiraMockRequest(requestHeaders.get(E2E_JIRA_MOCK_HEADER)) &&
-    requestHeaders.get(E2E_SNOOZE_PAST_HEADER)?.trim() === "1";
+    requestHeaders.get(E2E_SNOOZE_PAST_HEADER)?.trim() === "1" &&
+    (isE2eJiraMockRequest(requestHeaders.get(E2E_JIRA_MOCK_HEADER)) ||
+      isE2eGitLabMockRequest(requestHeaders.get(E2E_GITLAB_MOCK_HEADER)));
   const snoozeUntil = usePastSnooze
     ? new Date(Date.now() - 60_000)
     : computeSnoozeUntil(preset, timezoneOffset);
@@ -98,7 +94,7 @@ export async function restoreFocusItemAction(formData: FormData) {
 
   const source = String(formData.get("source") ?? "").trim();
   const externalId = String(formData.get("externalId") ?? "").trim();
-  if (!ALLOWED_SOURCES.has(source) || !isValidExternalId(externalId)) {
+  if (!ALLOWED_SOURCES.has(source) || !isValidFocusExternalId(source, externalId)) {
     return;
   }
 

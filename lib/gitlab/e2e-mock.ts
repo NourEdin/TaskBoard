@@ -1,4 +1,15 @@
 import {
+  getStaleReviewDays,
+  mapToFocusGitLabMergeRequest,
+  type FocusGitLabMergeRequest,
+} from "@/lib/focus";
+import {
+  filterFocusReviewerCandidates,
+  filterFocusStaleOwnedCandidates,
+  type FocusGitLabCandidate,
+  type FocusGitLabFetchResult,
+} from "@/lib/gitlab/focus";
+import {
   mergeRequestMatchesSearch,
   type GitLabFilterOptionsResult,
   type GitLabMergeRequest,
@@ -237,6 +248,8 @@ function buildE2eMergeRequestFixtures(baseUrl: string): E2eMergeRequestFixture[]
     });
   }
 
+  fixtures.push(...buildE2eFocusGitLabMergeRequestFixtures(baseUrl));
+
   return fixtures;
 }
 
@@ -362,6 +375,117 @@ export function fetchE2eGitLabFilterOptions(
   return {
     ok: true,
     projectPaths: [...paths].sort((left, right) => left.localeCompare(right)),
+  };
+}
+
+/** Fixed clock for Focus fixture staleness — aligned with Jira E2E focus dates. */
+export const E2E_FOCUS_GITLAB_NOW = new Date("2026-07-12T12:00:00.000Z");
+
+function buildE2eFocusGitLabMergeRequestFixtures(
+  baseUrl: string,
+): E2eMergeRequestFixture[] {
+  return [
+    {
+      id: 6001,
+      iid: 601,
+      title: "Focus reviewer MR pending my review",
+      projectPath: "rtg/focus",
+      authorName: "Alice Dev",
+      queue: "reviewer",
+      state: "opened",
+      isDraft: false,
+      isWip: false,
+      updatedAt: "2026-07-11T14:00:00.000Z",
+      createdAt: "2026-07-10T09:00:00.000Z",
+      webUrl: buildWebUrl(baseUrl, "rtg/focus", 601),
+    },
+    {
+      id: 6002,
+      iid: 602,
+      title: "Focus stale owned awaiting review",
+      projectPath: "rtg/focus",
+      authorName: E2E_GITLAB_USER.name,
+      queue: "author",
+      state: "opened",
+      isDraft: false,
+      isWip: false,
+      updatedAt: "2026-07-06T10:00:00.000Z",
+      createdAt: "2026-07-01T08:00:00.000Z",
+      webUrl: buildWebUrl(baseUrl, "rtg/focus", 602),
+    },
+    {
+      id: 6003,
+      iid: 603,
+      title: "Focus recent owned awaiting review",
+      projectPath: "rtg/focus",
+      authorName: E2E_GITLAB_USER.name,
+      queue: "author",
+      state: "opened",
+      isDraft: false,
+      isWip: false,
+      updatedAt: "2026-07-11T10:00:00.000Z",
+      createdAt: "2026-07-10T08:00:00.000Z",
+      webUrl: buildWebUrl(baseUrl, "rtg/focus", 603),
+    },
+    {
+      id: 6004,
+      iid: 604,
+      title: "Focus draft reviewer MR",
+      projectPath: "rtg/focus",
+      authorName: "Bob Reviewer",
+      queue: "reviewer",
+      state: "opened",
+      isDraft: true,
+      isWip: true,
+      updatedAt: "2026-07-05T12:00:00.000Z",
+      createdAt: "2026-07-04T10:00:00.000Z",
+      webUrl: buildWebUrl(baseUrl, "rtg/focus", 604),
+    },
+  ];
+}
+
+function toFocusGitLabCandidate(
+  mr: E2eMergeRequestFixture,
+): FocusGitLabCandidate {
+  return {
+    id: mr.id,
+    iid: mr.iid,
+    title: mr.title,
+    projectPath: mr.projectPath,
+    webUrl: mr.webUrl,
+    authorName: mr.authorName,
+    isDraft: mr.isDraft,
+    isWip: mr.isWip,
+    updatedAt: mr.updatedAt,
+    state: mr.state,
+  };
+}
+
+export function fetchE2eFocusGitLabFixture(
+  baseUrl: string,
+  staleDays: number = getStaleReviewDays(),
+  now: Date = E2E_FOCUS_GITLAB_NOW,
+): FocusGitLabFetchResult {
+  const fixtures = buildE2eFocusGitLabMergeRequestFixtures(baseUrl);
+  const reviewerCandidates = fixtures
+    .filter((mr) => mr.queue === "reviewer")
+    .map(toFocusGitLabCandidate);
+  const authorCandidates = fixtures
+    .filter((mr) => mr.queue === "author")
+    .map(toFocusGitLabCandidate);
+
+  const reviewerMrs = filterFocusReviewerCandidates(reviewerCandidates).map(
+    (mr) => mapToFocusGitLabMergeRequest(mr, "reviewer"),
+  );
+  const staleOwnedMrs = filterFocusStaleOwnedCandidates(
+    authorCandidates,
+    staleDays,
+    now,
+  ).map((mr) => mapToFocusGitLabMergeRequest(mr, "stale_owned_awaiting"));
+
+  return {
+    ok: true,
+    mergeRequests: [...reviewerMrs, ...staleOwnedMrs],
   };
 }
 

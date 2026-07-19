@@ -1,23 +1,35 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { FocusGitLabMrRow } from "@/app/components/focus-gitlab-mr-row";
 import { FocusIssueRow } from "@/app/components/focus-issue-row";
-import type { FocusJiraIssue } from "@/lib/jira";
+import {
+  getFocusExternalId,
+  isFocusMyTasksRule,
+  isFocusNeedFollowUpRule,
+  sortFocusItems,
+  type FocusItem,
+} from "@/lib/focus";
 
 type HiddenFocusItem = {
-  issue: FocusJiraIssue;
+  item: FocusItem;
   kind: "hide" | "snooze";
   snoozeUntil: string | null;
 };
 
 type FocusCardProps = {
-  visibleItems: FocusJiraIssue[];
+  visibleItems: FocusItem[];
   hiddenItems: HiddenFocusItem[];
+  jiraError?: string | null;
+  gitlabError?: string | null;
+  showJiraConnectCopy?: boolean;
+  showGitLabConnectCopy?: boolean;
 };
 
 type FocusSubsectionProps = {
   title: string;
-  items: FocusJiraIssue[];
+  items: FocusItem[];
   withTopBorder?: boolean;
 };
 
@@ -40,9 +52,21 @@ function FocusSubsection({
         {title}
       </h3>
       <ul className="divide-y divide-border">
-        {items.map((issue) => (
-          <FocusIssueRow key={issue.key} issue={issue} mode="active" />
-        ))}
+        {items.map((item) =>
+          item.source === "jira" ? (
+            <FocusIssueRow
+              key={getFocusExternalId(item)}
+              issue={item}
+              mode="active"
+            />
+          ) : (
+            <FocusGitLabMrRow
+              key={getFocusExternalId(item)}
+              mergeRequest={item}
+              mode="active"
+            />
+          ),
+        )}
       </ul>
     </section>
   );
@@ -51,20 +75,20 @@ function FocusSubsection({
 export function FocusCard({
   visibleItems,
   hiddenItems,
+  jiraError = null,
+  gitlabError = null,
+  showJiraConnectCopy = false,
+  showGitLabConnectCopy = false,
 }: FocusCardProps) {
   const [activeTab, setActiveTab] = useState<"priority" | "hidden">("priority");
   const hiddenCount = hiddenItems.length;
   const { myTasks, needFollowUp } = useMemo(() => {
-    const myTasks: FocusJiraIssue[] = [];
-    const needFollowUp: FocusJiraIssue[] = [];
-
-    for (const issue of visibleItems) {
-      if (issue.rule === "in_progress") {
-        myTasks.push(issue);
-      } else {
-        needFollowUp.push(issue);
-      }
-    }
+    const myTasks = sortFocusItems(
+      visibleItems.filter((item) => isFocusMyTasksRule(item)),
+    );
+    const needFollowUp = sortFocusItems(
+      visibleItems.filter((item) => isFocusNeedFollowUpRule(item)),
+    );
 
     return { myTasks, needFollowUp };
   }, [visibleItems]);
@@ -75,8 +99,53 @@ export function FocusCard({
     }
   }, [activeTab, hiddenCount]);
 
+  const hasInlineMessages =
+    Boolean(jiraError) ||
+    Boolean(gitlabError) ||
+    showJiraConnectCopy ||
+    showGitLabConnectCopy;
+
   return (
     <div className="mt-2 rounded-2xl border border-border bg-card">
+      {hasInlineMessages ? (
+        <div className="space-y-1 border-b border-border px-3 py-3 text-sm">
+          {jiraError ? (
+            <p className="text-destructive" role="alert">
+              {jiraError}
+            </p>
+          ) : null}
+          {gitlabError ? (
+            <p className="text-destructive" role="alert">
+              {gitlabError}
+            </p>
+          ) : null}
+          {showJiraConnectCopy ? (
+            <p className="text-muted-foreground">
+              Connect Jira to include issues in your focus list.{" "}
+              <Link
+                href="/settings/integrations"
+                className="font-medium text-primary hover:underline"
+              >
+                Add your API token
+              </Link>
+              .
+            </p>
+          ) : null}
+          {showGitLabConnectCopy ? (
+            <p className="text-muted-foreground">
+              Connect GitLab to include merge requests in your focus list.{" "}
+              <Link
+                href="/settings/integrations"
+                className="font-medium text-primary hover:underline"
+              >
+                Add your API token
+              </Link>
+              .
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {hiddenCount > 0 ? (
         <div
           className="flex border-b border-border"
@@ -135,15 +204,25 @@ export function FocusCard({
         )
       ) : (
         <ul className="divide-y divide-border">
-          {hiddenItems.map((item) => (
-            <FocusIssueRow
-              key={item.issue.key}
-              issue={item.issue}
-              mode="hidden"
-              dismissalKind={item.kind}
-              snoozeUntil={item.snoozeUntil}
-            />
-          ))}
+          {hiddenItems.map((item) =>
+            item.item.source === "jira" ? (
+              <FocusIssueRow
+                key={getFocusExternalId(item.item)}
+                issue={item.item}
+                mode="hidden"
+                dismissalKind={item.kind}
+                snoozeUntil={item.snoozeUntil}
+              />
+            ) : (
+              <FocusGitLabMrRow
+                key={getFocusExternalId(item.item)}
+                mergeRequest={item.item}
+                mode="hidden"
+                dismissalKind={item.kind}
+                snoozeUntil={item.snoozeUntil}
+              />
+            ),
+          )}
         </ul>
       )}
     </div>

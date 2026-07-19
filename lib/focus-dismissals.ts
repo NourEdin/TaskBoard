@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getFocusExternalId, type FocusItem } from "@/lib/focus";
 
 export type FocusDismissalKind = "hide" | "snooze";
 
@@ -71,6 +72,33 @@ export async function restoreItem(
   });
 }
 
+function dismissalKey(source: string, externalId: string): string {
+  return `${source}:${externalId}`;
+}
+
+export function filterDismissedFocusItems(
+  items: FocusItem[],
+  dismissals: Array<{
+    source: string;
+    externalId: string;
+    kind: string;
+    snoozeUntil: Date | null;
+  }>,
+  now: Date = new Date(),
+): FocusItem[] {
+  const dismissedKeys = new Set(
+    dismissals
+      .filter((dismissal) => isDismissalActive(dismissal, now))
+      .map((dismissal) => dismissalKey(dismissal.source, dismissal.externalId)),
+  );
+
+  return items.filter(
+    (item) =>
+      !dismissedKeys.has(dismissalKey(item.source, getFocusExternalId(item))),
+  );
+}
+
+/** @deprecated Use filterDismissedFocusItems for mixed-source Focus lists. */
 export function filterDismissedItems<T extends { key: string }>(
   items: T[],
   dismissals: Array<{

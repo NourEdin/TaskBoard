@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GITLAB_PAGE_SIZE } from "@/lib/gitlab-list-params";
 import {
+  fetchE2eFocusGitLabFixture,
   fetchE2eGitLabFilterOptions,
   fetchE2eGitLabFixture,
   isE2eGitLabMockRequest,
@@ -39,6 +40,7 @@ describe("fetchE2eGitLabFixture", () => {
       expect(filterOptions.projectPaths).toEqual([
         "ops/infra",
         "rtg/app",
+        "rtg/focus",
         "web/landing",
       ]);
     }
@@ -113,5 +115,25 @@ describe("fetchE2eGitLabFixture", () => {
       expect(pageTwo.page).toBe(2);
       expect(pageTwo.mergeRequests.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("fetchE2eFocusGitLabFixture", () => {
+  it("returns reviewer and stale owned MRs while excluding recent owned and draft", () => {
+    const result = fetchE2eFocusGitLabFixture(BASE_URL, 3);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+
+    expect(result.mergeRequests.map((mr) => mr.externalId)).toEqual([
+      "rtg/focus!601",
+      "rtg/focus!602",
+    ]);
+    expect(result.mergeRequests.map((mr) => mr.rule)).toEqual([
+      "reviewer",
+      "stale_owned_awaiting",
+    ]);
   });
 });
