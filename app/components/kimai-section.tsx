@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { IntegrationAuthError } from "@/app/components/integration-auth-error";
 import { KimaiIcon } from "@/app/components/kimai-icon";
 import { KimaiSectionRefreshButton } from "@/app/components/kimai-section-refresh-button";
 import { KimaiListFrame } from "@/app/components/kimai-list-frame";
@@ -8,9 +9,13 @@ import {
   type KimaiFilterOptions,
 } from "@/app/components/kimai-list-toolbar";
 import { KimaiTimesheetList } from "@/app/components/kimai-timesheet-list";
+import { isIntegrationAuthError } from "@/lib/integration-auth-error";
 import { getCredential } from "@/lib/integration-credentials";
 import { getKimaiBaseUrl } from "@/lib/kimai/config";
-import { E2E_KIMAI_MOCK_HEADER } from "@/lib/kimai/e2e-mock";
+import {
+  E2E_KIMAI_AUTH_FAIL_HEADER,
+  E2E_KIMAI_MOCK_HEADER,
+} from "@/lib/kimai/e2e-mock";
 import {
   fetchKimaiFilterOptions,
   fetchKimaiTimesheets,
@@ -62,6 +67,7 @@ export async function KimaiSection({
     } else {
       const requestHeaders = await headers();
       const e2eMockHeader = requestHeaders.get(E2E_KIMAI_MOCK_HEADER);
+      const e2eAuthFailHeader = requestHeaders.get(E2E_KIMAI_AUTH_FAIL_HEADER);
 
       const activityProjectId = listParams.filters.project
         ? Number.parseInt(listParams.filters.project, 10)
@@ -76,6 +82,7 @@ export async function KimaiSection({
             apiToken,
             listParams,
             e2eMockHeader,
+            e2eAuthFailHeader,
           }),
           fetchKimaiFilterOptions({
             apiToken,
@@ -85,7 +92,9 @@ export async function KimaiSection({
         ]);
 
       if (!timesheetsResult.ok) {
-        body = (
+        body = isIntegrationAuthError(timesheetsResult) ? (
+          <IntegrationAuthError />
+        ) : (
           <p className="px-4 py-6 text-sm text-destructive" role="alert">
             {timesheetsResult.error}
           </p>

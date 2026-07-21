@@ -29,6 +29,16 @@ export type KimaiClientError = {
   error: string;
 };
 
+export type KimaiUser = {
+  id: number;
+  username: string;
+  displayName: string;
+};
+
+export type KimaiUserResult =
+  | { ok: true; user: KimaiUser }
+  | KimaiClientError;
+
 export type KimaiListTimesheetsResult =
   | {
       ok: true;
@@ -359,6 +369,88 @@ export async function listKimaiActivities({
       projectId: activity.project?.id ?? projectId,
     })),
   };
+}
+
+type KimaiApiUser = {
+  id?: number;
+  username?: string;
+  alias?: string;
+  title?: string;
+};
+
+export async function getKimaiUser({
+  apiToken,
+  fetchFn = outboundFetch,
+}: {
+  apiToken: string;
+  fetchFn?: typeof fetch;
+}): Promise<KimaiUserResult> {
+  const result = await kimaiRequest<KimaiApiUser>({
+    apiToken,
+    path: "/api/users/me",
+    fetchFn,
+  });
+
+  if (!result.ok) {
+    return result;
+  }
+
+  if (
+    typeof result.data.id !== "number" ||
+    typeof result.data.username !== "string"
+  ) {
+    return { ok: false, error: "Kimai returned an invalid response." };
+  }
+
+  const displayName =
+    (typeof result.data.alias === "string" && result.data.alias) ||
+    (typeof result.data.title === "string" && result.data.title) ||
+    result.data.username;
+
+  return {
+    ok: true,
+    user: {
+      id: result.data.id,
+      username: result.data.username,
+      displayName,
+    },
+  };
+}
+
+/**
+ * Verify token via identity + lightweight timesheet list read.
+ */
+export async function verifyKimaiToken({
+  apiToken,
+  fetchFn = outboundFetch,
+}: {
+  apiToken: string;
+  fetchFn?: typeof fetch;
+}): Promise<KimaiUserResult> {
+  const userResult = await getKimaiUser({ apiToken, fetchFn });
+  if (!userResult.ok) {
+    return userResult;
+  }
+
+  const timesheetsResult = await kimaiRequest<KimaiApiTimesheet[]>({
+    apiToken,
+    path: "/api/timesheets?size=1",
+    fetchFn,
+  });
+
+  if (!timesheetsResult.ok) {
+    if (timesheetsResult.status === 401 || timesheetsResult.status === 403) {
+      return {
+        ok: false,
+        status: timesheetsResult.status,
+        error:
+          "Kimai token can read your profile but cannot list timesheets. Check permissions.",
+      };
+    }
+    return timesheetsResult;
+  }
+
+  return userResult;
 }
 
 export async function listKimaiTimesheets({

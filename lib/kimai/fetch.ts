@@ -15,8 +15,10 @@ import {
   listKimaiTimesheets,
 } from "@/lib/kimai/client";
 import {
+  fetchE2eKimaiAuthFailure,
   fetchE2eKimaiFilterOptions,
   fetchE2eKimaiTimesheets,
+  isE2eKimaiAuthFailRequest,
   isE2eKimaiMockRequest,
 } from "@/lib/kimai/e2e-mock";
 import type { KimaiActivity, KimaiProject } from "@/lib/kimai/types";
@@ -29,7 +31,7 @@ export type KimaiTimesheetsFetchResult =
       isLast: boolean;
       totalCount?: number;
     }
-  | { ok: false; error: string };
+  | { ok: false; status?: number; error: string };
 
 export type KimaiFilterOptionsFetchResult =
   | {
@@ -60,16 +62,22 @@ export async function fetchKimaiTimesheets({
   apiToken,
   listParams,
   e2eMockHeader = null,
+  e2eAuthFailHeader = null,
   fetchFn = outboundFetch,
   now = new Date(),
 }: {
   apiToken: string;
   listParams: KimaiListParams;
   e2eMockHeader?: string | null;
+  e2eAuthFailHeader?: string | null;
   fetchFn?: typeof fetch;
   now?: Date;
 }): Promise<KimaiTimesheetsFetchResult> {
   if (isE2eKimaiMockRequest(e2eMockHeader)) {
+    if (isE2eKimaiAuthFailRequest(e2eAuthFailHeader)) {
+      return fetchE2eKimaiAuthFailure();
+    }
+
     const result = fetchE2eKimaiTimesheets(listParams, now);
     if (!result.ok) {
       return { ok: false, error: result.error };
@@ -93,7 +101,7 @@ export async function fetchKimaiTimesheets({
   });
 
   if (!result.ok) {
-    return { ok: false, error: result.error };
+    return { ok: false, status: result.status, error: result.error };
   }
 
   const pageSize = apiParams.size ?? KIMAI_PAGE_SIZE;

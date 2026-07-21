@@ -30,6 +30,9 @@ import {
 /** Playwright E2E sends this header; ignored in production. */
 export const E2E_GITLAB_MOCK_HEADER = "x-playwright-gitlab-mock";
 
+/** Playwright E2E: force GitLab auth-failure fixture (with mock header). */
+export const E2E_GITLAB_AUTH_FAIL_HEADER = "x-playwright-gitlab-auth-fail";
+
 export const E2E_GITLAB_USER = {
   id: 9001,
   username: "e2e-gitlab",
@@ -259,6 +262,20 @@ export function isE2eGitLabMockRequest(headerValue: string | null): boolean {
   );
 }
 
+export function isE2eGitLabAuthFailRequest(headerValue: string | null): boolean {
+  return (
+    process.env.NODE_ENV !== "production" && headerValue?.trim() === "1"
+  );
+}
+
+export function fetchE2eGitLabAuthFailure(): GitLabUserResult {
+  return {
+    ok: false,
+    status: 401,
+    error: "GitLab rejected the API token. Check your token in Integrations.",
+  };
+}
+
 export function getE2eGitLabUser(): GitLabUserResult {
   return {
     ok: true,
@@ -266,7 +283,10 @@ export function getE2eGitLabUser(): GitLabUserResult {
   };
 }
 
-export function verifyE2eGitLabToken(): GitLabUserResult {
+export function verifyE2eGitLabToken(authFail = false): GitLabUserResult {
+  if (authFail) {
+    return fetchE2eGitLabAuthFailure();
+  }
   return getE2eGitLabUser();
 }
 

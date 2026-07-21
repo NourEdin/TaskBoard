@@ -255,6 +255,7 @@ describe("fetchKimaiTimesheets", () => {
 
     expect(result).toEqual({
       ok: false,
+      status: 401,
       error: "Kimai rejected the API token. Check your token in Integrations.",
     });
   });

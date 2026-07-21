@@ -1,14 +1,19 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { IntegrationAuthError } from "@/app/components/integration-auth-error";
 import { JiraIcon } from "@/app/components/jira-icon";
 import { JiraIssueList } from "@/app/components/jira-issue-list";
 import { JiraListFrame } from "@/app/components/jira-list-frame";
 import { JiraListToolbar } from "@/app/components/jira-list-toolbar";
+import { isIntegrationAuthError } from "@/lib/integration-auth-error";
 import {
+  E2E_JIRA_AUTH_FAIL_HEADER,
   E2E_JIRA_MOCK_HEADER,
+  createE2eJiraAuthFailFetch,
   fetchAssignedOpenIssues,
   fetchE2eJiraFixture,
   getJiraSiteUrl,
+  isE2eJiraAuthFailRequest,
   isE2eJiraMockRequest,
 } from "@/lib/jira";
 import { getCredential } from "@/lib/integration-credentials";
@@ -60,10 +65,21 @@ export async function JiraSection({
       );
     } else {
       const requestHeaders = await headers();
-      const result = isE2eJiraMockRequest(
+      const e2eMock = isE2eJiraMockRequest(
         requestHeaders.get(E2E_JIRA_MOCK_HEADER),
-      )
-        ? fetchE2eJiraFixture(siteUrl, listParams)
+      );
+      const result = e2eMock
+        ? isE2eJiraAuthFailRequest(
+            requestHeaders.get(E2E_JIRA_AUTH_FAIL_HEADER),
+          )
+          ? await fetchAssignedOpenIssues({
+              siteUrl,
+              email: userEmail,
+              apiToken: "e2e-mock-token",
+              listParams,
+              fetchFn: createE2eJiraAuthFailFetch(),
+            })
+          : fetchE2eJiraFixture(siteUrl, listParams)
         : await fetchAssignedOpenIssues({
             siteUrl,
             email: userEmail,
@@ -72,7 +88,9 @@ export async function JiraSection({
           });
 
       if (!result.ok) {
-        body = (
+        body = isIntegrationAuthError(result) ? (
+          <IntegrationAuthError />
+        ) : (
           <p className="px-4 py-6 text-sm text-destructive" role="alert">
             {result.error}
           </p>

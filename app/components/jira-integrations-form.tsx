@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import {
   clearJiraTokenAction,
   saveJiraTokenAction,
+  testJiraTokenAction,
   type IntegrationActionState,
 } from "@/app/actions/integrations";
 
@@ -23,6 +24,10 @@ export function JiraIntegrationsForm({
 }: JiraIntegrationsFormProps) {
   const [state, formAction, pending] = useActionState(
     saveJiraTokenAction,
+    initialState,
+  );
+  const [testState, testAction, testPending] = useActionState(
+    testJiraTokenAction,
     initialState,
   );
 
@@ -97,14 +102,40 @@ export function JiraIntegrationsForm({
       </form>
 
       {hasToken ? (
-        <form action={clearJiraTokenAction}>
-          <button
-            type="submit"
-            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] px-4 text-sm font-medium text-destructive transition-colors hover:bg-muted"
-          >
-            Remove token
-          </button>
-        </form>
+        <div className="space-y-4 border-t border-border pt-6">
+          <form action={testAction} className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Verify the saved token can read your Jira profile and assigned
+              issues.
+            </p>
+            {testState.error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {testState.error}
+              </p>
+            ) : null}
+            {testState.success ? (
+              <p className="text-sm text-foreground" role="status">
+                {testState.success}
+              </p>
+            ) : null}
+            <button
+              type="submit"
+              disabled={testPending || pending || !siteUrl}
+              className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+            >
+              {testPending ? "Testing…" : "Test connection"}
+            </button>
+          </form>
+
+          <form action={clearJiraTokenAction}>
+            <button
+              type="submit"
+              className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] px-4 text-sm font-medium text-destructive transition-colors hover:bg-muted"
+            >
+              Remove token
+            </button>
+          </form>
+        </div>
       ) : null}
     </div>
   );

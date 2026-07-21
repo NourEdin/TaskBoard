@@ -42,7 +42,12 @@ export function GitLabListToolbar({
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    navigate({ search: searchDraft.trim() });
+    // Prefer the live input value over React state so submit stays correct if
+    // fill/onChange races a remount (Playwright + controlled inputs).
+    const formData = new FormData(event.currentTarget);
+    const search = String(formData.get(GITLAB_PARAM_SEARCH) ?? "").trim();
+    setSearchDraft(search);
+    navigate({ search });
   }
 
   return (

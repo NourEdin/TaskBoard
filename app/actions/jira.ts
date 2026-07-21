@@ -4,10 +4,13 @@ import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { getCredential } from "@/lib/integration-credentials";
 import {
+  E2E_JIRA_AUTH_FAIL_HEADER,
   E2E_JIRA_MOCK_HEADER,
+  createE2eJiraAuthFailFetch,
   fetchAssignedOpenIssues,
   fetchE2eJiraFixture,
   getJiraSiteUrl,
+  isE2eJiraAuthFailRequest,
   isE2eJiraMockRequest,
   type JiraIssue,
 } from "@/lib/jira";
@@ -45,10 +48,21 @@ export async function loadMoreJiraIssuesAction(
 
   const requestHeaders = await headers();
   const params = { ...listParams, page: nextPage };
-  const result = isE2eJiraMockRequest(
+  const e2eMock = isE2eJiraMockRequest(
     requestHeaders.get(E2E_JIRA_MOCK_HEADER),
-  )
-    ? fetchE2eJiraFixture(siteUrl, params)
+  );
+  const result = e2eMock
+    ? isE2eJiraAuthFailRequest(
+        requestHeaders.get(E2E_JIRA_AUTH_FAIL_HEADER),
+      )
+      ? await fetchAssignedOpenIssues({
+          siteUrl,
+          email: user.email,
+          apiToken: "e2e-mock-token",
+          listParams: params,
+          fetchFn: createE2eJiraAuthFailFetch(),
+        })
+      : fetchE2eJiraFixture(siteUrl, params)
     : await fetchAssignedOpenIssues({
         siteUrl,
         email: user.email,

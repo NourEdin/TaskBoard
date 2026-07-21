@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getActiveTimesheet,
+  getKimaiUser,
   listKimaiActivities,
   listKimaiProjects,
   listKimaiTimesheets,
   restartTimesheet,
   startTimesheet,
   stopTimesheet,
+  verifyKimaiToken,
 } from "@/lib/kimai/client";
 import { resetE2eKimaiTimerState } from "@/lib/kimai/e2e-mock";
 
@@ -234,6 +236,96 @@ describe("Kimai client requests", () => {
       ok: false,
       status: 401,
       error: "Kimai rejected the API token. Check your token in Integrations.",
+    });
+  });
+
+  it("getKimaiUser maps /api/users/me", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({
+        id: 7,
+        username: "nour",
+        alias: "Nour Edin",
+      }),
+    });
+
+    const result = await getKimaiUser({
+      apiToken: "secret-token",
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      user: {
+        id: 7,
+        username: "nour",
+        displayName: "Nour Edin",
+      },
+    });
+  });
+
+  it("verifyKimaiToken succeeds after identity + timesheet list", async () => {
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/api/users/me")) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          json: async () => ({ id: 1, username: "nour", alias: "Nour" }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => [],
+      };
+    });
+
+    const result = await verifyKimaiToken({
+      apiToken: "secret-token",
+      fetchFn,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.user.username).toBe("nour");
+  });
+
+  it("verifyKimaiToken returns 401 from /api/users/me", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      text: async () => "nope",
+    });
+
+    const result = await verifyKimaiToken({
+      apiToken: "bad-token",
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 401,
+      error: "Kimai rejected the API token. Check your token in Integrations.",
+    });
+  });
+
+  it("verifyKimaiToken reports missing env", async () => {
+    delete process.env.KIMAI_BASE_URL;
+
+    const result = await verifyKimaiToken({
+      apiToken: "secret-token",
+      fetchFn: vi.fn(),
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Kimai is not configured. Check KIMAI_BASE_URL.",
     });
   });
 

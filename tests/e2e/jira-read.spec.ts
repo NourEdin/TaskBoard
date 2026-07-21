@@ -92,13 +92,16 @@ test.describe("jira read", () => {
 
     await expect(jira.getByText("RTG-50")).toBeVisible();
 
-    await jira.getByLabel("Search Jira issues").fill("be");
+    const search = jira.getByLabel("Search Jira issues");
+    await search.fill("be");
+    await expect(search).toHaveValue("be");
     await jira.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/jiraSearch=be/);
     await expect(jira.getByText("RTG-50")).toBeVisible();
     await expect(jira.getByText("RTG-42")).not.toBeVisible();
 
-    await jira.getByLabel("Search Jira issues").fill("[BE]");
+    await search.fill("[BE]");
+    await expect(search).toHaveValue("[BE]");
     await jira.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/jiraSearch=%5BBE%5D/);
     await expect(jira.getByText("RTG-50")).toBeVisible();

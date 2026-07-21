@@ -107,7 +107,9 @@ test.describe("gitlab mrs", () => {
     await connectGitLabMockAndOpenDashboard(page);
     const gitlab = gitlabSection(page);
 
-    await gitlab.getByLabel("Search GitLab merge requests").fill("rtg/app!42");
+    const search = gitlab.getByLabel("Search GitLab merge requests");
+    await search.fill("rtg/app!42");
+    await expect(search).toHaveValue("rtg/app!42");
     await gitlab.getByRole("button", { name: "Search", exact: true }).click();
 
     await expect(page).toHaveURL(/gitlabSearch=rtg%2Fapp%2142/);
@@ -196,10 +198,10 @@ test.describe("gitlab mrs", () => {
     await connectGitLabMockAndOpenDashboard(page);
     const gitlab = gitlabSection(page);
 
-    await expect(gitlab.getByText("37 MRs · 25 visible")).toBeVisible();
+    await expect(gitlab.getByText("40 MRs · 25 visible")).toBeVisible();
     await gitlab.getByRole("button", { name: "Load more" }).click();
 
-    await expect(gitlab.getByText("37 MRs · 37 visible")).toBeVisible({
+    await expect(gitlab.getByText("40 MRs · 40 visible")).toBeVisible({
       timeout: 15_000,
     });
     await expect(

@@ -20,6 +20,9 @@ import type { KimaiActivity, KimaiProject, KimaiTimesheet } from "@/lib/kimai/ty
 /** Playwright E2E sends this header; ignored in production. */
 export const E2E_KIMAI_MOCK_HEADER = "x-playwright-kimai-mock";
 
+/** Playwright E2E: force Kimai auth-failure fixture (with mock header). */
+export const E2E_KIMAI_AUTH_FAIL_HEADER = "x-playwright-kimai-auth-fail";
+
 export type KimaiE2eTimesheetsResult =
   | {
       ok: true;
@@ -277,6 +280,46 @@ export function isE2eKimaiMockRequest(headerValue: string | null): boolean {
   return (
     process.env.NODE_ENV !== "production" && headerValue?.trim() === "1"
   );
+}
+
+export function isE2eKimaiAuthFailRequest(headerValue: string | null): boolean {
+  return (
+    process.env.NODE_ENV !== "production" && headerValue?.trim() === "1"
+  );
+}
+
+export function fetchE2eKimaiAuthFailure(): {
+  ok: false;
+  status: number;
+  error: string;
+} {
+  return {
+    ok: false,
+    status: 401,
+    error: "Kimai rejected the API token. Check your token in Integrations.",
+  };
+}
+
+export const E2E_KIMAI_USER = {
+  id: 9001,
+  username: "e2e-kimai",
+  alias: "E2E Kimai User",
+} as const;
+
+export function verifyE2eKimaiToken(authFail = false):
+  | { ok: true; user: { id: number; username: string; displayName: string } }
+  | { ok: false; status?: number; error: string } {
+  if (authFail) {
+    return fetchE2eKimaiAuthFailure();
+  }
+  return {
+    ok: true,
+    user: {
+      id: E2E_KIMAI_USER.id,
+      username: E2E_KIMAI_USER.username,
+      displayName: E2E_KIMAI_USER.alias,
+    },
+  };
 }
 
 function resolveProjectId(

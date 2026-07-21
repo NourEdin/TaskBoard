@@ -9,6 +9,7 @@ import {
   fetchE2eJiraFixture,
   fetchFocusJiraIssues,
   filterStaleWaitingIssues,
+  getJiraUser,
   getStaleReviewDays,
   isE2eJiraMockRequest,
   isIssueStaleByUpdated,
@@ -19,6 +20,7 @@ import {
   needsClientSideJiraSearch,
   sanitizeJqlLiteral,
   sanitizeJqlSearchTerm,
+  verifyJiraToken,
 } from "@/lib/jira";
 import { parseJiraListParams } from "@/lib/jira-list-params";
 
@@ -576,9 +578,138 @@ describe("fetchAssignedOpenIssues", () => {
 
     expect(result).toEqual({
       ok: false,
+      status: 401,
       error: "Jira rejected the credentials. Check your API token and email.",
     });
     expect(JSON.stringify(result)).not.toContain("bad-secret");
+  });
+
+  it("treats empty search + /myself 401 as auth error", async () => {
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/myself")) {
+        return {
+          ok: false,
+          status: 401,
+          text: async () => "Unauthorized",
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ issues: [], isLast: true }),
+      };
+    });
+
+    const result = await fetchAssignedOpenIssues({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "bad-secret",
+      listParams: parseJiraListParams({}),
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 401,
+      error: "Jira rejected the credentials. Check your API token and email.",
+    });
+    expect(
+      fetchFn.mock.calls.some((call) => String(call[0]).includes("/myself")),
+    ).toBe(true);
+  });
+
+  it("skips /myself when search returns issues", async () => {
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/myself")) {
+        throw new Error("/myself should not be called");
+      }
+      if (String(url).includes("approximate-count")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ count: 1 }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          issues: [
+            {
+              key: "RTG-1",
+              fields: {
+                summary: "One",
+                status: { name: "To Do" },
+                priority: { name: "Medium" },
+                project: { key: "RTG" },
+                updated: "2026-07-01T00:00:00.000Z",
+              },
+            },
+          ],
+          isLast: true,
+        }),
+      };
+    });
+
+    const result = await fetchAssignedOpenIssues({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "good-secret",
+      listParams: parseJiraListParams({}),
+      fetchFn,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.issues).toHaveLength(1);
+    expect(
+      fetchFn.mock.calls.some((call) => String(call[0]).includes("/myself")),
+    ).toBe(false);
+  });
+
+  it("calls /myself on beyond-last empty page (load-more path)", async () => {
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/myself")) {
+        return {
+          ok: false,
+          status: 401,
+          text: async () => "Unauthorized",
+        };
+      }
+      if (String(url).includes("approximate-count")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ count: 0 }),
+        };
+      }
+      // Page 1 is already last with zero issues — requesting page 2 hits
+      // the beyond-last early return that still must auth-check.
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ issues: [], isLast: true }),
+      };
+    });
+
+    const result = await fetchAssignedOpenIssues({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "bad-secret",
+      listParams: { ...parseJiraListParams({}), page: 2 },
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 401,
+      error: "Jira rejected the credentials. Check your API token and email.",
+    });
+    expect(
+      fetchFn.mock.calls.some((call) => String(call[0]).includes("/myself")),
+    ).toBe(true);
   });
 
   it("does not log Jira debug output in production", async () => {
@@ -605,6 +736,127 @@ describe("fetchAssignedOpenIssues", () => {
 
     vi.unstubAllEnvs();
     infoSpy.mockRestore();
+  });
+});
+
+describe("getJiraUser", () => {
+  it("maps /myself display name", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        accountId: "abc123",
+        displayName: "Nour Edin",
+      }),
+    });
+
+    const result = await getJiraUser({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "secret",
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      user: { accountId: "abc123", displayName: "Nour Edin" },
+    });
+  });
+
+  it("returns 401/403 auth errors", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      text: async () => "Forbidden",
+    });
+
+    const result = await getJiraUser({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "bad",
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 403,
+      error: "Jira rejected the credentials. Check your API token and email.",
+    });
+  });
+});
+
+describe("verifyJiraToken", () => {
+  it("succeeds after myself + lightweight search", async () => {
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/myself")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            accountId: "abc",
+            displayName: "Nour",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ issues: [], isLast: true }),
+      };
+    });
+
+    const result = await verifyJiraToken({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "secret",
+      fetchFn,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.user.displayName).toBe("Nour");
+    const searchBody = JSON.parse(String(fetchFn.mock.calls[1]?.[1]?.body));
+    expect(searchBody.maxResults).toBe(1);
+  });
+
+  it("fails on /myself 401", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      text: async () => "Unauthorized",
+    });
+
+    const result = await verifyJiraToken({
+      siteUrl: "https://example.atlassian.net",
+      email: "user@example.com",
+      apiToken: "bad",
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 401,
+      error: "Jira rejected the credentials. Check your API token and email.",
+    });
+  });
+
+  it("reports missing site URL", async () => {
+    const fetchFn = vi.fn();
+
+    const result = await verifyJiraToken({
+      siteUrl: "  ",
+      email: "user@example.com",
+      apiToken: "secret",
+      fetchFn,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Jira is not configured. Check JIRA_SITE_URL.",
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });
 

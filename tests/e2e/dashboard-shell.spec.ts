@@ -16,7 +16,7 @@ test.describe("dashboard shell", () => {
       page.getByRole("heading", { name: "Top Priority" }),
     ).toBeVisible();
     await expect(
-      page.getByText("Connect Jira to see your top priority work."),
+      page.getByText("Connect Jira and GitLab to see your top priority work."),
     ).toBeVisible();
 
     await expect(

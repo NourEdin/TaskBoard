@@ -46,7 +46,16 @@ export type JiraFetchResult =
       page: number;
       totalCount: number;
     }
-  | { ok: false; error: string };
+  | { ok: false; status?: number; error: string };
+
+export type JiraUser = {
+  accountId: string;
+  displayName: string;
+};
+
+export type JiraUserResult =
+  | { ok: true; user: JiraUser }
+  | { ok: false; status?: number; error: string };
 
 type JiraSearchIssue = {
   key: string;
@@ -378,6 +387,9 @@ export const E2E_JIRA_MOCK_HEADER = "x-playwright-jira-mock";
 /** When sent with the Jira mock header, snooze actions use a past expiry (E2E only). */
 export const E2E_SNOOZE_PAST_HEADER = "x-playwright-snooze-past";
 
+/** Playwright E2E: force Jira auth-failure fixture (with mock header). */
+export const E2E_JIRA_AUTH_FAIL_HEADER = "x-playwright-jira-auth-fail";
+
 const E2E_JIRA_SEARCH_FIXTURE: JiraSearchResponse = {
   isLast: true,
   issues: [
@@ -677,6 +689,50 @@ export function isE2eJiraMockRequest(headerValue: string | null): boolean {
   );
 }
 
+export function isE2eJiraAuthFailRequest(headerValue: string | null): boolean {
+  return (
+    process.env.NODE_ENV !== "production" && headerValue?.trim() === "1"
+  );
+}
+
+export function fetchE2eJiraAuthFailure(): JiraFetchResult {
+  return {
+    ok: false,
+    status: 401,
+    error: "Jira rejected the credentials. Check your API token and email.",
+  };
+}
+
+/**
+ * Playwright E2E fetch stub: search returns **200 + empty**, `/myself` returns
+ * **401** — same shape as revoked Jira Cloud credentials (JRACLOUD-82932).
+ */
+export function createE2eJiraAuthFailFetch(): typeof fetch {
+  return (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/myself")) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+    if (url.includes("approximate-count")) {
+      return Response.json({ count: 0 });
+    }
+    return Response.json({ issues: [], isLast: true });
+  }) as typeof fetch;
+}
+
+export function verifyE2eJiraToken(authFail = false): JiraUserResult {
+  if (authFail) {
+    return fetchE2eJiraAuthFailure();
+  }
+  return {
+    ok: true,
+    user: {
+      accountId: "e2e-jira-account",
+      displayName: "E2E Jira User",
+    },
+  };
+}
+
 function compareIssues(
   a: JiraIssue,
   b: JiraIssue,
@@ -894,12 +950,196 @@ async function fetchAllAssignedOpenIssues({
   };
 }
 
+type JiraMyselfResponse = {
+  accountId?: string;
+  displayName?: string;
+};
+
+/**
+ * Identity check — rejects anonymous access (unlike search/jql).
+ * Used for empty-result auth fallback and test connection.
+ */
+export async function getJiraUser({
+  siteUrl,
+  email,
+  apiToken,
+  fetchFn = outboundFetch,
+}: {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  fetchFn?: typeof fetch;
+}): Promise<JiraUserResult> {
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  const auth = Buffer.from(`${email}:${apiToken}`).toString("base64");
+  const myselfUrl = `${baseUrl}/rest/api/3/myself`;
+
+  let response: Response;
+  try {
+    response = await fetchFn(myselfUrl, {
+      method: "GET",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        Accept: "application/json",
+      },
+    });
+  } catch (error) {
+    logJiraDebug("myself unreachable", {
+      url: myselfUrl,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { ok: false, error: "Could not reach Jira. Check JIRA_SITE_URL." };
+  }
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    logJiraDebug("myself failed", {
+      url: myselfUrl,
+      status: response.status,
+      body,
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        status: response.status,
+        error: "Jira rejected the credentials. Check your API token and email.",
+      };
+    }
+    return {
+      ok: false,
+      status: response.status,
+      error: `Jira request failed (${response.status}). Try again later.`,
+    };
+  }
+
+  try {
+    const data = (await response.json()) as JiraMyselfResponse;
+    if (typeof data.accountId !== "string" || !data.accountId) {
+      return { ok: false, error: "Jira returned an invalid response." };
+    }
+    return {
+      ok: true,
+      user: {
+        accountId: data.accountId,
+        displayName:
+          typeof data.displayName === "string" && data.displayName
+            ? data.displayName
+            : data.accountId,
+      },
+    };
+  } catch (error) {
+    logJiraDebug("myself invalid json", {
+      url: myselfUrl,
+      status: response.status,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { ok: false, error: "Jira returned an invalid response." };
+  }
+}
+
+/**
+ * Verify token via identity + lightweight assigned-issue read.
+ */
+export async function verifyJiraToken({
+  siteUrl,
+  email,
+  apiToken,
+  fetchFn = outboundFetch,
+}: {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  fetchFn?: typeof fetch;
+}): Promise<JiraUserResult> {
+  if (!siteUrl.trim()) {
+    return {
+      ok: false,
+      error: "Jira is not configured. Check JIRA_SITE_URL.",
+    };
+  }
+
+  const userResult = await getJiraUser({
+    siteUrl,
+    email,
+    apiToken,
+    fetchFn,
+  });
+  if (!userResult.ok) {
+    return userResult;
+  }
+
+  const searchResult = await fetchJiraSearchPage({
+    siteUrl,
+    email,
+    apiToken,
+    jql: buildAssigneeOpenJql(),
+    maxResults: 1,
+    fetchFn,
+  });
+
+  if (!searchResult.ok) {
+    if (searchResult.status === 401 || searchResult.status === 403) {
+      return {
+        ok: false,
+        status: searchResult.status,
+        error:
+          "Jira token can read your profile but cannot search issues. Check project permissions.",
+      };
+    }
+    return searchResult;
+  }
+
+  return userResult;
+}
+
+/**
+ * When search returned zero issues, confirm auth via `/myself` before treating
+ * the empty list as genuine (bad credentials often yield 200 + empty).
+ */
+async function resolveEmptyJiraSearchResult({
+  siteUrl,
+  email,
+  apiToken,
+  fetchFn,
+  searchIssueCount,
+  emptyResult,
+}: {
+  siteUrl: string;
+  email: string;
+  apiToken: string;
+  fetchFn: typeof fetch;
+  searchIssueCount: number;
+  emptyResult: Extract<JiraFetchResult, { ok: true }>;
+}): Promise<JiraFetchResult> {
+  if (searchIssueCount > 0) {
+    return emptyResult;
+  }
+
+  const userResult = await getJiraUser({
+    siteUrl,
+    email,
+    apiToken,
+    fetchFn,
+  });
+  if (!userResult.ok) {
+    return {
+      ok: false,
+      status: userResult.status,
+      error: userResult.error,
+    };
+  }
+
+  return emptyResult;
+}
+
 async function fetchJiraSearchPage({
   siteUrl,
   email,
   apiToken,
   jql,
   nextPageToken,
+  maxResults = JIRA_PAGE_SIZE,
   fetchFn = outboundFetch,
 }: {
   siteUrl: string;
@@ -907,6 +1147,7 @@ async function fetchJiraSearchPage({
   apiToken: string;
   jql: string;
   nextPageToken?: string;
+  maxResults?: number;
   fetchFn?: typeof fetch;
 }): Promise<
   | { ok: true; data: JiraSearchResponse }
@@ -928,7 +1169,7 @@ async function fetchJiraSearchPage({
       body: JSON.stringify({
         jql,
         fields: ["summary", "status", "priority", "project", "updated"],
-        maxResults: JIRA_PAGE_SIZE,
+        maxResults,
         ...(nextPageToken ? { nextPageToken } : {}),
       }),
     });
@@ -1049,7 +1290,7 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
   });
 
   if (!fetched.ok) {
-    return { ok: false, error: fetched.error };
+    return { ok: false, status: fetched.status, error: fetched.error };
   }
 
   const filtered = fetched.issues
@@ -1086,8 +1327,8 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
     keys: pageIssues.map((issue) => issue.key),
   });
 
-  return {
-    ok: true,
+  const successResult = {
+    ok: true as const,
     issues: pageIssues,
     filterOptions,
     nextPageToken,
@@ -1095,6 +1336,21 @@ async function fetchAssignedOpenIssuesWithClientSideSearch({
     page: listParams.page,
     totalCount,
   };
+
+  if (pageIssues.length > 0) {
+    return successResult;
+  }
+
+  // Auth is proven when the API returned any issues (even if this page is empty
+  // after client-side filter/pagination). Only probe `/myself` when search was empty.
+  return resolveEmptyJiraSearchResult({
+    siteUrl,
+    email,
+    apiToken,
+    fetchFn,
+    searchIssueCount: fetched.issues.length,
+    emptyResult: successResult,
+  });
 }
 
 async function fetchJiraApproximateCount({
@@ -1184,7 +1440,11 @@ export async function fetchAssignedOpenIssues({
     });
 
     if (!pageResult.ok) {
-      return { ok: false, error: pageResult.error };
+      return {
+        ok: false,
+        status: pageResult.status,
+        error: pageResult.error,
+      };
     }
 
     data = pageResult.data;
@@ -1204,14 +1464,25 @@ export async function fetchAssignedOpenIssues({
           fetchFn,
         })) ?? estimateJiraTotalCount(listParams.page, visibleCount, isLast);
 
-      return {
-        ok: true,
-        issues: [],
+      const emptyBeyondLast = {
+        ok: true as const,
+        issues: [] as JiraIssue[],
         filterOptions: { projects: [], priorities: [], statuses: [] },
         isLast,
         page: listParams.page,
         totalCount,
       };
+
+      // Intermediate pages already authenticated if they returned issues; the
+      // last fetched page's issue count is the search evidence we have here.
+      return resolveEmptyJiraSearchResult({
+        siteUrl,
+        email,
+        apiToken,
+        fetchFn,
+        searchIssueCount: pageResult.data.issues?.length ?? 0,
+        emptyResult: emptyBeyondLast,
+      });
     }
 
     nextPageToken = pageResult.data.nextPageToken ?? undefined;
@@ -1255,8 +1526,8 @@ export async function fetchAssignedOpenIssues({
       fetchFn,
     })) ?? estimateJiraTotalCount(listParams.page, issues.length, isLast);
 
-  return {
-    ok: true,
+  const successResult = {
+    ok: true as const,
     issues,
     filterOptions,
     nextPageToken: data.nextPageToken,
@@ -1264,6 +1535,19 @@ export async function fetchAssignedOpenIssues({
     page: listParams.page,
     totalCount,
   };
+
+  if (issues.length > 0) {
+    return successResult;
+  }
+
+  return resolveEmptyJiraSearchResult({
+    siteUrl,
+    email,
+    apiToken,
+    fetchFn,
+    searchIssueCount: 0,
+    emptyResult: successResult,
+  });
 }
 
 type FetchFocusJiraIssuesParams = {
