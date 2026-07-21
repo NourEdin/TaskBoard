@@ -695,7 +695,11 @@ export function isE2eJiraAuthFailRequest(headerValue: string | null): boolean {
   );
 }
 
-export function fetchE2eJiraAuthFailure(): JiraFetchResult {
+export function fetchE2eJiraAuthFailure(): {
+  ok: false;
+  status: number;
+  error: string;
+} {
   return {
     ok: false,
     status: 401,
